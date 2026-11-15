@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { request } from '../../shared/api/http.ts'
+import { useCommand } from '../../shared/api/useCommand.ts'
 import { getAccessToken } from '../../shared/auth/staffAuth.ts'
 import { useStaffAuth } from '../../shared/auth/StaffAuthContext.ts'
 import type { CurrentStaff } from '../../shared/auth/useCurrentStaff.ts'
@@ -72,6 +73,48 @@ export interface ApplicationPage {
   total: number
   offset: number
   limit: number
+}
+
+export interface CreateManualApplicationBody {
+  jobPostId: string
+  firstName: string
+  lastName: string
+  email: string
+  phoneNumber: string | null
+}
+
+export interface ManualApplication {
+  id: string
+  jobPostId: string
+  firstName: string
+  lastName: string
+  email: string
+  phoneNumber: string | null
+  status: ApplicationStatus
+  isManual: boolean
+  createdAt: string
+  createdBy: string
+  version: number
+}
+
+/** `POST /api/v1/recruitment/applications`: a recruiter or admin adds a candidate without documents. */
+export function useCreateManualApplication() {
+  const auth = useStaffAuth()
+
+  return useCommand(
+    async (body: CreateManualApplicationBody, idempotencyKey) => {
+      const accessToken = await getAccessToken(auth)
+      return request<ManualApplication>('/api/v1/recruitment/applications', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        idempotencyKey,
+      })
+    },
+  )
 }
 
 /** The body of `POST /job-posts/{id}/applications/search`; the API checks the same limits (1 to 100 a page). */

@@ -256,7 +256,10 @@ export function StaffJobPostDetailPage() {
           </Fact>
           <Fact label="Počet otvorených miest">{post.openPositions}</Fact>
         </dl>
-        <Applicants post={post} />
+        <Applicants
+          post={post}
+          onCreate={() => void navigate(`/staff/jobs/${post.id}/kandidat`)}
+        />
       </section>
     </div>
   )
@@ -277,7 +280,13 @@ function formatPhone(phone: string | null) {
  * oldest first, a page at a time. The search, filter and page are in the URL, like the job post list's. A hiring
  * manager never sees `nová žiadosť` on a post they only manage, so the filter does not offer it either.
  */
-function Applicants({ post }: { post: ManagedJobPost }) {
+function Applicants({
+  post,
+  onCreate,
+}: {
+  post: ManagedJobPost
+  onCreate: () => void
+}) {
   const styles = useStyles()
   const { data: me } = useCurrentStaff()
   const jobPostId = post.id
@@ -288,7 +297,8 @@ function Applicants({ post }: { post: ManagedJobPost }) {
   }))
   // Recruiters and admins add applicants by hand (roles-permissions.md §3); the API enforces it, here it shapes the UI.
   const canCreateApplicant =
-    me?.roles.some((role) => ['Recruiter', 'Admin'].includes(role)) ?? false
+    post.status === 'published' &&
+    (me?.roles.some((role) => ['Recruiter', 'Admin'].includes(role)) ?? false)
   // The applicant list has no best-match sort, only newest or oldest first.
   const list = useJobPostListParams({ relevance: false })
   // A status the caller cannot see (e.g. a shared link with `nová žiadosť`) is dropped rather than sent.
@@ -345,8 +355,12 @@ function Applicants({ post }: { post: ManagedJobPost }) {
         narrowSearch
         action={
           canCreateApplicant && (
-            // TODO: open the manual candidate form once `POST …/applications` for staff exists (roles-permissions.md §7).
-            <Button appearance="primary" size="large" icon={<AddRegular />}>
+            <Button
+              appearance="primary"
+              size="large"
+              icon={<AddRegular />}
+              onClick={onCreate}
+            >
               Vytvoriť kandidáta
             </Button>
           )
