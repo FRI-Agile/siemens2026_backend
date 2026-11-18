@@ -117,6 +117,93 @@ export function useCreateManualApplication() {
   )
 }
 
+/** The full detail of one application, returned by `GET /api/v1/recruitment/applications/{id}`. */
+export interface ApplicationDetail {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+  /** E.164 (`+421…`); `null` when not given. */
+  phoneNumber: string | null
+  jobPost: { id: string; title: string; status: string }
+  status: ApplicationStatus
+  isManual: boolean
+  createdAt: string
+  createdBy: string | null
+  updatedAt: string | null
+  version: number
+  documents: { id: string; type: string; fileId: string; createdAt: string }[]
+}
+
+/** `GET /api/v1/recruitment/applications/{applicationId}` */
+export function useApplication(applicationId: string) {
+  const auth = useStaffAuth()
+
+  return useQuery({
+    queryKey: ['recruitment', 'applications', applicationId],
+    queryFn: async ({ signal }) =>
+      request<ApplicationDetail>(
+        `/api/v1/recruitment/applications/${encodeURIComponent(applicationId)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${await getAccessToken(auth)}`,
+          },
+          signal,
+        },
+      ),
+    enabled: Boolean(applicationId),
+  })
+}
+
+/** The body of `PUT /api/v1/recruitment/applications/{applicationId}`. */
+export interface UpdateApplicationBody {
+  firstName: string
+  lastName: string
+  email: string
+  phoneNumber: string | null
+  version: number
+}
+
+/** The response from `PUT /api/v1/recruitment/applications/{applicationId}`. */
+export interface UpdatedApplication {
+  id: string
+  jobPostId: string
+  firstName: string
+  lastName: string
+  email: string
+  phoneNumber: string | null
+  status: ApplicationStatus
+  updatedAt: string | null
+  updatedBy: string | null
+  version: number
+}
+
+/** `PUT /api/v1/recruitment/applications/{applicationId}`: update a candidate's details. */
+export function useUpdateApplication() {
+  const auth = useStaffAuth()
+
+  return useCommand(
+    async (
+      { id, ...body }: UpdateApplicationBody & { id: string },
+      idempotencyKey,
+    ) => {
+      const accessToken = await getAccessToken(auth)
+      return request<UpdatedApplication>(
+        `/api/v1/recruitment/applications/${encodeURIComponent(id)}`,
+        {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+          idempotencyKey,
+        },
+      )
+    },
+  )
+}
+
 /** The body of `POST /job-posts/{id}/applications/search`; the API checks the same limits (1 to 100 a page). */
 export interface ApplicationFilter {
   offset: number

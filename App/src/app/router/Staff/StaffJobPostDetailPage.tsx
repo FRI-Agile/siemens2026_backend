@@ -9,6 +9,7 @@ import {
   AddRegular,
   ChevronLeftRegular,
   EditRegular,
+  PersonRegular,
 } from '@fluentui/react-icons'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -162,6 +163,26 @@ const useStyles = makeStyles({
   name: {
     color: tokens.colorNeutralForeground1,
     fontWeight: 600,
+  },
+  actionIcon: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '32px',
+    height: '32px',
+    borderRadius: '6px',
+    color: '#475569',
+    fontSize: '20px',
+    textDecoration: 'none',
+    ':hover': {
+      color: '#1F2933',
+      backgroundColor: '#F1F3F5',
+    },
+  },
+  actionButtons: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
   },
 })
 
@@ -341,6 +362,31 @@ function Applicants({
     {
       header: 'Stav',
       render: (a) => <ApplicationStatusBadge status={a.status} />,
+    },
+    {
+      header: 'Akcie',
+      hideHeader: true,
+      compact: true,
+      render: (a) => (
+        <div className={styles.actionButtons}>
+          <Link
+            className={styles.actionIcon}
+            to={`/staff/jobs/${jobPostId}/kandidati/${a.id}/upravit`}
+            aria-label={`Upraviť kandidáta ${a.firstName} ${a.lastName}`}
+            title="Upraviť kandidáta"
+          >
+            <EditRegular aria-hidden="true" />
+          </Link>
+          <Link
+            className={styles.actionIcon}
+            to={`/staff/jobs/${jobPostId}/kandidati/${a.id}`}
+            aria-label={`Detaily kandidáta ${a.firstName} ${a.lastName}`}
+            title="Detaily kandidáta"
+          >
+            <PersonRegular aria-hidden="true" />
+          </Link>
+        </div>
+      ),
     },
   ]
 

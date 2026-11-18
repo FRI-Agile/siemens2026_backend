@@ -86,6 +86,13 @@ export const router = createBrowserRouter([
             Component: m.StaffManualCandidatePage,
           })),
       },
+      {
+        path: 'jobs/:jobPostId/kandidati/:applicationId/upravit',
+        lazy: () =>
+          import('./Staff/StaffCandidateEditPage.tsx').then((m) => ({
+            Component: m.StaffCandidateEditPage,
+          })),
+      },
     ],
   },
   { path: '*', Component: NotFoundPage },
