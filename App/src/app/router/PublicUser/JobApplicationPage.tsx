@@ -3,9 +3,14 @@ import {
   Field,
   Input,
   makeStyles,
+  Select,
   Text,
 } from '@fluentui/react-components'
-import { ArrowLeftRegular, DocumentAddRegular } from '@fluentui/react-icons'
+import {
+  AddRegular,
+  ArrowLeftRegular,
+  DeleteRegular,
+} from '@fluentui/react-icons'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { ApiError, request } from '../../../shared/api/http.ts'
@@ -18,43 +23,46 @@ const useStyles = makeStyles({
     alignItems: 'center',
     width: '100%',
     boxSizing: 'border-box',
-    padding: '64px 32px 88px',
+    padding: '48px 32px 88px',
+    backgroundColor: '#F8FAFC',
+    minHeight: '100vh',
   },
   back: {
     width: 'min(100%, 900px)',
-    marginBottom: '32px',
+    marginBottom: '24px',
+    alignSelf: 'center',
   },
   card: {
     width: 'min(100%, 900px)',
     boxSizing: 'border-box',
     padding: '40px',
-    border: '1px solid #E5E7EB',
-    borderRadius: '12px',
+    border: '1px solid #E2E8F0',
+    borderRadius: '16px',
     backgroundColor: '#FFFFFF',
-    boxShadow: '0 8px 24px rgba(31, 41, 51, 0.06)',
+    boxShadow: '0 4px 20px rgba(0, 0, 0, 0.04)',
   },
   heading: {
-    margin: 0,
-    color: '#1F2933',
-    fontSize: 'clamp(28px, 4vw, 40px)',
-    lineHeight: 1.15,
-  },
-  subtitle: {
-    margin: '12px 0 32px',
-    color: '#475569',
+    margin: '0 0 32px',
+    color: '#0F172A',
+    fontSize: '32px',
+    lineHeight: 1.2,
+    fontWeight: 800,
+    textAlign: 'center',
   },
   section: {
     display: 'grid',
     gap: '20px',
     marginTop: '24px',
     padding: '24px',
-    border: '1px solid #E5E7EB',
-    borderRadius: '10px',
+    border: '1px solid #E2E8F0',
+    borderRadius: '12px',
+    backgroundColor: '#FFFFFF',
   },
   sectionHeading: {
     margin: 0,
-    color: '#1F2933',
-    fontSize: '21px',
+    color: '#0F172A',
+    fontSize: '18px',
+    fontWeight: 700,
   },
   fields: {
     display: 'grid',
@@ -65,60 +73,171 @@ const useStyles = makeStyles({
     width: '100%',
     boxSizing: 'border-box',
   },
-  upload: {
+  documentRow: {
     display: 'grid',
-    gap: '8px',
-    padding: '28px',
-    border: '2px dashed #CBD5E1',
+    gridTemplateColumns: '260px 1fr auto',
+    gap: '16px',
+    alignItems: 'end',
+    '@media (max-width: 700px)': {
+      gridTemplateColumns: '1fr',
+      alignItems: 'start',
+    },
+  },
+  selectCol: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+  },
+  dropzoneCol: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+  },
+  fieldLabelBold: {
+    fontSize: '13px',
+    fontWeight: 700,
+    color: '#0F172A',
+  },
+  uploadDropzone: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    minHeight: '80px',
+    padding: '16px 20px',
+    borderTopWidth: '1.5px',
+    borderRightWidth: '1.5px',
+    borderBottomWidth: '1.5px',
+    borderLeftWidth: '1.5px',
+    borderTopStyle: 'dashed',
+    borderRightStyle: 'dashed',
+    borderBottomStyle: 'dashed',
+    borderLeftStyle: 'dashed',
+    borderTopColor: '#CBD5E1',
+    borderRightColor: '#CBD5E1',
+    borderBottomColor: '#CBD5E1',
+    borderLeftColor: '#CBD5E1',
     borderRadius: '8px',
     backgroundColor: '#F8FAFC',
+    cursor: 'pointer',
     textAlign: 'center',
+    boxSizing: 'border-box',
+    transitionProperty: 'border-color, background-color',
+    transitionDuration: '0.15s',
+    ':hover': {
+      borderTopColor: '#94A3B8',
+      borderRightColor: '#94A3B8',
+      borderBottomColor: '#94A3B8',
+      borderLeftColor: '#94A3B8',
+      backgroundColor: '#F1F5F9',
+    },
   },
-  fileInput: {
-    width: '100%',
-  },
-  fileName: {
-    color: '#475569',
-  },
-  error: {
-    color: '#B3261E',
-    fontSize: '13px',
-  },
-  fileList: {
-    display: 'grid',
-    gap: '8px',
-    width: '100%',
-  },
-  fileRow: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '12px',
-    padding: '8px 12px',
-    borderRadius: '6px',
+  uploadDropzoneFilled: {
+    borderTopStyle: 'solid',
+    borderRightStyle: 'solid',
+    borderBottomStyle: 'solid',
+    borderLeftStyle: 'solid',
+    borderTopColor: '#E2E8F0',
+    borderRightColor: '#E2E8F0',
+    borderBottomColor: '#E2E8F0',
+    borderLeftColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
   },
-  documents: {
-    display: 'grid',
-    gap: '16px',
+  dropzoneText: {
+    color: '#0F172A',
+    fontSize: '13px',
+    fontWeight: 600,
+  },
+  dropzoneSubtext: {
+    color: '#64748B',
+    fontSize: '11px',
+  },
+  hiddenFileInput: {
+    display: 'none',
+  },
+  removeRowBtn: {
+    color: '#64748B',
+    marginBottom: '8px',
+    ':hover': {
+      color: '#DC2626',
+    },
+  },
+  addDocumentBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '44px',
+    height: '44px',
+    margin: '12px auto 0',
+    borderTopWidth: '1.5px',
+    borderRightWidth: '1.5px',
+    borderBottomWidth: '1.5px',
+    borderLeftWidth: '1.5px',
+    borderTopStyle: 'dashed',
+    borderRightStyle: 'dashed',
+    borderBottomStyle: 'dashed',
+    borderLeftStyle: 'dashed',
+    borderTopColor: '#CBD5E1',
+    borderRightColor: '#CBD5E1',
+    borderBottomColor: '#CBD5E1',
+    borderLeftColor: '#CBD5E1',
+    borderRadius: '10px',
+    backgroundColor: '#FFFFFF',
+    color: '#64748B',
+    cursor: 'pointer',
+    transitionProperty: 'all',
+    transitionDuration: '0.15s',
+    ':hover': {
+      borderTopColor: '#EA580C',
+      borderRightColor: '#EA580C',
+      borderBottomColor: '#EA580C',
+      borderLeftColor: '#EA580C',
+      color: '#EA580C',
+      backgroundColor: '#FFF7ED',
+    },
   },
   actions: {
     display: 'flex',
-    justifyContent: 'center',
+    flexDirection: 'column',
+    alignItems: 'center',
     gap: '12px',
-    marginTop: '24px',
+    marginTop: '32px',
+  },
+  submitBtn: {
+    backgroundColor: '#EA580C',
+    color: '#FFFFFF',
+    fontWeight: 700,
+    fontSize: '15px',
+    padding: '12px 32px',
+    borderRadius: '8px',
+    border: 'none',
+    boxShadow: '0 2px 4px rgba(234, 88, 12, 0.2)',
+    ':hover': {
+      backgroundColor: '#C2410C',
+      color: '#FFFFFF',
+    },
+    ':active': {
+      backgroundColor: '#9A3412',
+      color: '#FFFFFF',
+    },
+  },
+  error: {
+    color: '#DC2626',
+    fontSize: '12px',
   },
   submitError: {
-    color: '#B3261E',
+    color: '#DC2626',
     margin: 0,
     textAlign: 'center',
+    fontSize: '14px',
   },
   '@media (max-width: 700px)': {
     main: {
-      padding: '40px 24px 64px',
+      padding: '24px 16px 48px',
     },
     card: {
-      padding: '28px 24px',
+      padding: '24px 16px',
     },
     fields: {
       gridTemplateColumns: '1fr',
@@ -158,15 +277,33 @@ interface SubmitApplicationResponse {
   createdAt: string
 }
 
+type DocumentCategory = 'resume' | 'motivation' | 'other'
+
+interface DocumentEntry {
+  id: string
+  type: DocumentCategory
+  file: File | null
+  error?: string
+}
+
+const documentTypeOptions: { value: DocumentCategory; label: string }[] = [
+  { value: 'resume', label: 'Životopis (CV)' },
+  { value: 'motivation', label: 'Motivačný list' },
+  { value: 'other', label: 'Ostatné dokumenty' },
+]
+
 export function JobApplicationPage() {
   const styles = useStyles()
   const navigate = useNavigate()
   const { offerId = '' } = useParams()
-  const [files, setFiles] = useState<Record<string, File[]>>({})
-  const [fileErrors, setFileErrors] = useState<Record<string, string>>({})
+
+  const [documentEntries, setDocumentEntries] = useState<DocumentEntry[]>([
+    { id: crypto.randomUUID(), type: 'resume', file: null },
+  ])
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
   const acceptedFileTypes = '.doc,.docx,.pdf,.jpg,.jpeg,.png'
   const maxDocumentBytes = 10 * 1024 * 1024
   const contentTypes: Record<string, string> = {
@@ -177,6 +314,7 @@ export function JobApplicationPage() {
     jpeg: 'image/jpeg',
     png: 'image/png',
   }
+
   const submitApplication = useCommand(
     async (
       variables: {
@@ -206,90 +344,126 @@ export function JobApplicationPage() {
     return contentTypes[extension] ?? null
   }
 
-  function selectFiles(
-    documentType: string,
-    selectedFiles: FileList | null,
-    multiple: boolean,
-  ) {
-    const nextFiles = Array.from(selectedFiles ?? [])
-    const existingFiles = Object.values(files).flat()
-    if (multiple && (files[documentType]?.length ?? 0) + nextFiles.length > 3) {
-      setFileErrors((current) => ({
-        ...current,
-        [documentType]: 'Môžete vybrať najviac 3 ostatné dokumenty.',
-      }))
-      return
-    }
-    const invalidFile = nextFiles.find((file) => {
-      if (file.size > maxDocumentBytes) return 'size'
-      if (!documentContentType(file)) return 'type'
-      if (
-        [...existingFiles, ...nextFiles].filter(
-          (candidate) =>
-            candidate.name === file.name &&
-            candidate.size === file.size &&
-            candidate.lastModified === file.lastModified,
-        ).length > 1
+  function handleFileSelect(entryId: string, selectedFile: File | null) {
+    if (!selectedFile) return
+
+    let error: string | undefined
+    if (selectedFile.size > maxDocumentBytes) {
+      error = 'Súbor môže mať najviac 10 MB.'
+    } else if (!documentContentType(selectedFile)) {
+      error = 'Povolené sú iba súbory DOC, DOCX, PDF, JPG a PNG.'
+    } else {
+      const isDuplicate = documentEntries.some(
+        (entry) =>
+          entry.id !== entryId &&
+          entry.file &&
+          entry.file.name === selectedFile.name &&
+          entry.file.size === selectedFile.size &&
+          entry.file.lastModified === selectedFile.lastModified,
       )
-        return 'duplicate'
-      return false
-    })
-    if (invalidFile) {
-      const message =
-        invalidFile.size > maxDocumentBytes
-          ? 'Súbor môže mať najviac 10 MB.'
-          : !documentContentType(invalidFile)
-            ? 'Povolené sú iba súbory DOC, DOCX, PDF, JPG a PNG.'
-            : 'Tento súbor už bol vybraný.'
-      setFileErrors((current) => ({ ...current, [documentType]: message }))
-      return
+      if (isDuplicate) {
+        error = 'Tento súbor už bol vybraný.'
+      }
     }
-    setFileErrors((current) => {
-      return Object.fromEntries(
-        Object.entries(current).filter(([key]) => key !== documentType),
-      )
-    })
-    setFiles((current) => ({
-      ...current,
-      [documentType]: multiple
-        ? [...(current[documentType] ?? []), ...nextFiles].slice(0, 3)
-        : nextFiles.slice(0, 1),
-    }))
+
+    setDocumentEntries((prev) =>
+      prev.map((entry) =>
+        entry.id === entryId
+          ? { ...entry, file: error ? null : selectedFile, error }
+          : entry,
+      ),
+    )
   }
 
-  function removeFile(documentType: string, fileIndex: number) {
-    setFiles((current) => ({
-      ...current,
-      [documentType]: (current[documentType] ?? []).filter(
-        (_, index) => index !== fileIndex,
+  function handleTypeChange(entryId: string, newType: DocumentCategory) {
+    setDocumentEntries((prev) =>
+      prev.map((entry) =>
+        entry.id === entryId ? { ...entry, type: newType, error: undefined } : entry,
       ),
-    }))
+    )
   }
+
+  function addDocumentRow() {
+    setSubmitError(null)
+    const currentTypes = documentEntries.map((e) => e.type)
+    let nextType: DocumentCategory = 'other'
+    if (!currentTypes.includes('resume')) {
+      nextType = 'resume'
+    } else if (!currentTypes.includes('motivation')) {
+      nextType = 'motivation'
+    }
+
+    setDocumentEntries((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), type: nextType, file: null },
+    ])
+  }
+
+  function removeDocumentRow(entryId: string) {
+    setDocumentEntries((prev) => prev.filter((entry) => entry.id !== entryId))
+  }
+
   function validateForm(form: HTMLFormElement) {
     const formData = new FormData(form)
-    const nextErrors: Record<string, string> = {}
+    const nextFieldErrors: Record<string, string> = {}
     const firstName = String(formData.get('firstName') ?? '').trim()
     const lastName = String(formData.get('lastName') ?? '').trim()
     const email = String(formData.get('email') ?? '').trim()
     const phone = String(formData.get('phoneNumber') ?? '').trim()
+
     if (firstName.length < 1 || firstName.length > 100)
-      nextErrors.firstName = 'Meno musí mať 1 až 100 znakov.'
+      nextFieldErrors.firstName = 'Meno musí mať 1 až 100 znakov.'
     if (lastName.length < 1 || lastName.length > 100)
-      nextErrors.lastName = 'Priezvisko musí mať 1 až 100 znakov.'
+      nextFieldErrors.lastName = 'Priezvisko musí mať 1 až 100 znakov.'
     if (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
-      nextErrors.email = 'Zadajte platnú e-mailovú adresu.'
+      nextFieldErrors.email = 'Zadajte platnú e-mailovú adresu.'
     if (phone && !/^\+[1-9][0-9]{6,14}$/.test(phone))
-      nextErrors.phoneNumber =
+      nextFieldErrors.phoneNumber =
         'Telefón zadajte vo formáte +421905123456 bez medzier.'
-    setFieldErrors(nextErrors)
-    setFileErrors((current) => {
-      const next = Object.fromEntries(
-        Object.entries(current).filter(([key]) => key !== 'resume'),
-      )
-      if (!files.resume?.length) next.resume = 'Životopis je povinný.'
-      return next
+
+    setFieldErrors(nextFieldErrors)
+
+    // Validate documents
+    let hasDocErrors = false
+    const updatedEntries = documentEntries.map((entry) => {
+      let rowError: string | undefined = entry.error
+      if (!entry.file) {
+        rowError = 'Vyberte súbor pre tento dokument.'
+        hasDocErrors = true
+      }
+      return { ...entry, error: rowError }
     })
-    return Object.keys(nextErrors).length === 0 && Boolean(files.resume?.length)
+
+    // Kontroly limitov dokumentov:
+    // 1. Životopis: práve 1 (presne jeden vybraný)
+    // 2. Motivačný list: max 1
+    // 3. Ostatné dokumenty: max 3
+    const resumeEntries = updatedEntries.filter((e) => e.type === 'resume')
+    const motivationEntries = updatedEntries.filter((e) => e.type === 'motivation')
+    const otherEntries = updatedEntries.filter((e) => e.type === 'other')
+
+    if (resumeEntries.length === 0) {
+      setSubmitError('Musíte pridať práve jeden životopis (CV).')
+      hasDocErrors = true
+    } else if (resumeEntries.length > 1) {
+      setSubmitError('Môžete mať vybraný práve jeden životopis (CV).')
+      hasDocErrors = true
+    } else if (!resumeEntries[0].file) {
+      setSubmitError('Nahrajte súbor pre životopis (CV).')
+      hasDocErrors = true
+    } else if (motivationEntries.length > 1) {
+      setSubmitError('Môžete nahrať najviac 1 motivačný list.')
+      hasDocErrors = true
+    } else if (otherEntries.length > 3) {
+      setSubmitError('Môžete nahrať najviac 3 ostatné dokumenty.')
+      hasDocErrors = true
+    } else {
+      setSubmitError(null)
+    }
+
+    setDocumentEntries(updatedEntries)
+
+    return Object.keys(nextFieldErrors).length === 0 && !hasDocErrors
   }
 
   async function solveAltcha() {
@@ -346,26 +520,30 @@ export function JobApplicationPage() {
     setSubmitError(null)
     if (!validateForm(form)) return
     setIsSubmitting(true)
+
     try {
       const formData = new FormData(form)
-      const uploadedFiles = await Promise.all(
-        Object.values(files)
-          .flat()
-          .map(async (file) => ({ file, fileId: await uploadFile(file) })),
+
+      // Upload files
+      const uploadedEntries = await Promise.all(
+        documentEntries
+          .filter((e): e is DocumentEntry & { file: File } => Boolean(e.file))
+          .map(async (entry) => ({
+            type: entry.type,
+            fileId: await uploadFile(entry.file),
+          })),
       )
-      const fileId = (type: string) => {
-        const uploaded = uploadedFiles.find(({ file }) =>
-          files[type]?.includes(file),
-        )
-        return uploaded?.fileId
-      }
-      const otherFileIds = (files.other ?? []).map((file) => {
-        const uploaded = uploadedFiles.find((item) => item.file === file)
-        if (!uploaded) throw new Error('Chýba nahraný ostatný dokument.')
-        return uploaded.fileId
-      })
-      const cvFileId = fileId('resume')
-      if (!cvFileId) throw new Error('Chýba nahraný životopis.')
+
+      const cvEntry = uploadedEntries.find((e) => e.type === 'resume')
+      if (!cvEntry) throw new Error('Chýba nahraný životopis.')
+
+      const coverLetterEntry = uploadedEntries.find(
+        (e) => e.type === 'motivation',
+      )
+      const otherFileIds = uploadedEntries
+        .filter((e) => e.type === 'other')
+        .map((e) => e.fileId)
+
       const altcha = await solveAltcha()
       await submitApplication.mutateAsync({
         altcha,
@@ -374,8 +552,8 @@ export function JobApplicationPage() {
           lastName: String(formData.get('lastName') ?? '').trim(),
           email: String(formData.get('email') ?? '').trim(),
           phoneNumber: String(formData.get('phoneNumber') ?? '').trim() || null,
-          cvFileId,
-          coverLetterFileId: fileId('motivation') ?? null,
+          cvFileId: cvEntry.fileId,
+          coverLetterFileId: coverLetterEntry?.fileId ?? null,
           otherFileIds,
         },
       })
@@ -396,19 +574,6 @@ export function JobApplicationPage() {
       setIsSubmitting(false)
     }
   }
-  const documentFields = [
-    { type: 'resume', label: 'Životopis (max. 1 súbor)', multiple: false },
-    {
-      type: 'motivation',
-      label: 'Motivačný list (max. 1 súbor)',
-      multiple: false,
-    },
-    {
-      type: 'other',
-      label: 'Ostatné dokumenty (max. 3 súbory)',
-      multiple: true,
-    },
-  ]
 
   return (
     <main className={styles.main}>
@@ -420,6 +585,7 @@ export function JobApplicationPage() {
       >
         Späť na pracovnú pozíciu
       </Button>
+
       <article className={styles.card}>
         <h1 className={styles.heading}>Podanie žiadosti na pracovnú pozíciu</h1>
         <form
@@ -428,116 +594,145 @@ export function JobApplicationPage() {
             void handleSubmit(event.currentTarget)
           }}
         >
+          {/* Základné informácie */}
           <section className={styles.section}>
             <h2 className={styles.sectionHeading}>
               Základné informácie o uchádzačovi
             </h2>
             <div className={styles.fields}>
-              <Field label="Meno" required>
+              <Field label="Meno *" validationMessage={fieldErrors.firstName}>
                 <Input
                   className={styles.input}
                   name="firstName"
-                  placeholder="Zadajte meno"
+                  placeholder="Zadajte meno (napr. Martin)"
                   required
                 />
-                {fieldErrors.firstName && (
-                  <Text className={styles.error}>{fieldErrors.firstName}</Text>
-                )}
               </Field>
-              <Field label="Priezvisko" required>
+              <Field label="Priezvisko *" validationMessage={fieldErrors.lastName}>
                 <Input
                   className={styles.input}
                   name="lastName"
-                  placeholder="Zadajte priezvisko"
+                  placeholder="Zadajte priezvisko (napr. Kašuba)"
                   required
                 />
-                {fieldErrors.lastName && (
-                  <Text className={styles.error}>{fieldErrors.lastName}</Text>
-                )}
               </Field>
-              <Field label="E-mail" required>
+              <Field label="E-mail *" validationMessage={fieldErrors.email}>
                 <Input
                   className={styles.input}
                   name="email"
                   type="email"
-                  placeholder="Zadajte e-mail"
+                  placeholder="Zadajte e-mail (napr. kasuba7@stud.uniza.sk)"
                   required
                 />
-                {fieldErrors.email && (
-                  <Text className={styles.error}>{fieldErrors.email}</Text>
-                )}
               </Field>
-              <Field label="Telefónne číslo">
+              <Field label="Telefónne číslo *" validationMessage={fieldErrors.phoneNumber}>
                 <Input
                   className={styles.input}
                   name="phoneNumber"
                   type="tel"
                   placeholder="+421 ..."
                 />
-                {fieldErrors.phoneNumber && (
-                  <Text className={styles.error}>
-                    {fieldErrors.phoneNumber}
-                  </Text>
-                )}
               </Field>
             </div>
           </section>
+
+          {/* Dokumenty */}
           <section className={styles.section}>
             <h2 className={styles.sectionHeading}>Dokumenty</h2>
-            <div className={styles.documents}>
-              {documentFields.map(({ type, label, multiple }) => (
-                <label className={styles.upload} key={type}>
-                  <Text weight="semibold">{label}</Text>
-                  <DocumentAddRegular fontSize={28} />
-                  <Text size={200}>
-                    DOC, DOCX, PDF, JPG alebo PNG (max. 10 MB)
-                  </Text>
-                  <input
-                    className={styles.fileInput}
-                    type="file"
-                    accept={acceptedFileTypes}
-                    multiple={multiple}
-                    disabled={multiple && (files[type]?.length ?? 0) >= 3}
-                    onChange={(event) => {
-                      selectFiles(type, event.target.files, multiple)
-                      event.currentTarget.value = ''
-                    }}
-                  />
-                  {files[type]?.length > 0 && (
-                    <div className={styles.fileList}>
-                      {files[type].map((file, index) => (
-                        <div
-                          className={styles.fileRow}
-                          key={`${file.name}-${file.lastModified}-${index}`}
-                        >
-                          <Text className={styles.fileName}>{file.name}</Text>
-                          <Button
-                            type="button"
-                            appearance="subtle"
-                            onClick={(event) => {
-                              event.preventDefault()
-                              event.stopPropagation()
-                              removeFile(type, index)
-                            }}
-                          >
-                            Odstrániť
-                          </Button>
-                        </div>
-                      ))}
+            <div style={{ display: 'grid', gap: '20px' }}>
+              {documentEntries.map((entry) => {
+                const inputId = `file-input-${entry.id}`
+                return (
+                  <div key={entry.id} className={styles.documentRow}>
+                    <div className={styles.selectCol}>
+                      <span className={styles.fieldLabelBold}>Vyberte typ dokumentu *</span>
+                      <Select
+                        value={entry.type}
+                        onChange={(_, data) =>
+                          handleTypeChange(
+                            entry.id,
+                            data.value as DocumentCategory,
+                          )
+                        }
+                      >
+                        {documentTypeOptions.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </Select>
                     </div>
-                  )}
-                  {fileErrors[type] && (
-                    <Text className={styles.error}>{fileErrors[type]}</Text>
-                  )}
-                </label>
-              ))}
+
+                    <div className={styles.dropzoneCol}>
+                      <label
+                        htmlFor={inputId}
+                        className={`${styles.uploadDropzone} ${
+                          entry.file ? styles.uploadDropzoneFilled : ''
+                        }`}
+                      >
+                        <input
+                          id={inputId}
+                          className={styles.hiddenFileInput}
+                          type="file"
+                          accept={acceptedFileTypes}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0] ?? null
+                            handleFileSelect(entry.id, file)
+                            e.currentTarget.value = ''
+                          }}
+                        />
+                        <span className={styles.dropzoneText}>
+                          {entry.file
+                            ? entry.file.name
+                            : 'Kliknite pre výber súboru'}
+                        </span>
+                        <span className={styles.dropzoneSubtext}>
+                          {entry.file
+                            ? `${(entry.file.size / (1024 * 1024)).toFixed(2)} MB`
+                            : 'PDF, DOCX, PNG, JPG (Max. 10 MB)'}
+                        </span>
+                      </label>
+                      {entry.error && (
+                        <span className={styles.error}>{entry.error}</span>
+                      )}
+                    </div>
+
+                    {documentEntries.length > 1 && (
+                      <Button
+                        type="button"
+                        appearance="subtle"
+                        icon={<DeleteRegular />}
+                        className={styles.removeRowBtn}
+                        onClick={() => removeDocumentRow(entry.id)}
+                        aria-label="Odstrániť dokument"
+                      />
+                    )}
+                  </div>
+                )
+              })}
+
+              <button
+                type="button"
+                className={styles.addDocumentBtn}
+                onClick={addDocumentRow}
+                title="Pridať ďalší dokument"
+                aria-label="Pridať ďalší dokument"
+              >
+                <AddRegular fontSize={20} />
+              </button>
             </div>
           </section>
+
+          {/* Odoslanie */}
           <div className={styles.actions}>
             {submitError && (
               <Text className={styles.submitError}>{submitError}</Text>
             )}
-            <Button type="submit" appearance="primary" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              className={styles.submitBtn}
+              disabled={isSubmitting}
+            >
               {isSubmitting ? 'Odosielanie...' : 'Odoslať'}
             </Button>
           </div>

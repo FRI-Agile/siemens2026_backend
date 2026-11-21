@@ -155,6 +155,36 @@ export function useApplication(applicationId: string) {
   })
 }
 
+/** File download URL metadata from `GET /api/v1/files/{fileId}/url`. */
+export interface FileDownloadInfo {
+  url: string
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  expiresAt: string
+}
+
+/** `GET /api/v1/files/{fileId}/url` */
+export function useFileDownloadUrl(fileId: string | null | undefined) {
+  const auth = useStaffAuth()
+
+  return useQuery({
+    queryKey: ['files', fileId, 'url'],
+    queryFn: async ({ signal }) =>
+      request<FileDownloadInfo>(
+        `/api/v1/files/${encodeURIComponent(fileId!)}/url`,
+        {
+          headers: {
+            Authorization: `Bearer ${await getAccessToken(auth)}`,
+          },
+          signal,
+        },
+      ),
+    enabled: Boolean(fileId),
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
 /** The body of `PUT /api/v1/recruitment/applications/{applicationId}`. */
 export interface UpdateApplicationBody {
   firstName: string

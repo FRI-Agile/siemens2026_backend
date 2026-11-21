@@ -1,0 +1,693 @@
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTitle,
+  Field,
+  Input,
+  makeStyles,
+  MessageBar,
+  MessageBarBody,
+  Spinner,
+  Tab,
+  TabList,
+  tokens,
+} from '@fluentui/react-components'
+import { ChevronLeftRegular } from '@fluentui/react-icons'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
+import {
+  useApplication,
+  useFileDownloadUrl,
+  useUpdateApplication,
+  type ApplicationDetail,
+} from '../../../features/recruitment/applications.ts'
+import { useManagedJobPost } from '../../../features/recruitment/managedJobPosts.ts'
+import { ApplicationStatusBadge } from '../../../features/recruitment/StatusBadge.tsx'
+import {
+  employmentTypeLabels,
+  formatEuros,
+  paymentFrequencyLabels,
+} from '../../../features/recruitment/vocabulary.ts'
+import { ApiError } from '../../../shared/api/http.ts'
+import { problemFieldErrors, problemMessage } from '../../../shared/api/problem.ts'
+import { useCurrentStaff } from '../../../shared/auth/useCurrentStaff.ts'
+
+const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+const phonePattern = /^\+[1-9][0-9]{6,14}$/
+
+const useStyles = makeStyles({
+  page: {
+    width: '100%',
+    boxSizing: 'border-box',
+    padding: '28px 28px 48px',
+  },
+  back: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '5px 12px',
+    color: tokens.colorNeutralForeground1,
+    fontSize: '12px',
+    fontWeight: 600,
+    textDecoration: 'none',
+    backgroundColor: tokens.colorNeutralBackground1,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusMedium,
+    ':hover': {
+      backgroundColor: tokens.colorNeutralBackground3,
+    },
+  },
+  header: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '16px',
+    marginTop: '20px',
+  },
+  name: {
+    margin: 0,
+    color: tokens.colorNeutralForeground1,
+    fontSize: '28px',
+    lineHeight: '36px',
+    fontWeight: 700,
+  },
+  subtitle: {
+    margin: '4px 0 16px',
+    color: tokens.colorNeutralForeground3,
+    fontSize: '13px',
+  },
+  tabList: {
+    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
+    marginBottom: '20px',
+  },
+  card: {
+    display: 'grid',
+    gap: '24px',
+    padding: '28px 32px 36px',
+    backgroundColor: tokens.colorNeutralBackground1,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusLarge,
+    boxShadow: tokens.shadow2,
+  },
+  cardHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '16px',
+  },
+  cardHeading: {
+    margin: 0,
+    color: tokens.colorNeutralForeground1,
+    fontSize: '18px',
+    fontWeight: 700,
+  },
+  primaryButton: {
+    backgroundColor: '#C2410C',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: '6px',
+    fontWeight: 600,
+    ':hover': {
+      backgroundColor: '#9A3412',
+      color: '#ffffff',
+    },
+    ':active': {
+      backgroundColor: '#7C2D12',
+      color: '#ffffff',
+    },
+  },
+  sectionTitle: {
+    margin: '8px 0 0',
+    color: tokens.colorNeutralForeground1,
+    fontSize: '16px',
+    fontWeight: 600,
+  },
+  factsGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    gap: '16px 32px',
+    paddingBottom: '20px',
+    borderBottom: `1px solid ${tokens.colorNeutralStroke3}`,
+    '@media (max-width: 600px)': {
+      gridTemplateColumns: '1fr',
+    },
+  },
+  factsGridThree: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    gap: '16px 32px',
+    '@media (max-width: 600px)': {
+      gridTemplateColumns: '1fr',
+    },
+  },
+  factItem: {
+    display: 'grid',
+    gap: '4px',
+  },
+  factLabel: {
+    color: tokens.colorNeutralForeground3,
+    fontSize: '12px',
+  },
+  factValue: {
+    margin: 0,
+    color: tokens.colorNeutralForeground1,
+    fontSize: '14px',
+    fontWeight: 600,
+  },
+  // Documents table styling
+  table: {
+    width: '100%',
+    borderCollapse: 'collapse',
+  },
+  th: {
+    textAlign: 'left',
+    padding: '10px 14px',
+    color: tokens.colorNeutralForeground3,
+    fontSize: '11px',
+    fontWeight: 700,
+    letterSpacing: '0.05em',
+    textTransform: 'uppercase',
+    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
+  },
+  tr: {
+    borderBottom: `1px solid ${tokens.colorNeutralStroke3}`,
+    ':last-child': {
+      borderBottom: 'none',
+    },
+  },
+  td: {
+    padding: '14px',
+    fontSize: '13px',
+    color: tokens.colorNeutralForeground1,
+    verticalAlign: 'middle',
+  },
+  docName: {
+    fontWeight: 600,
+    color: tokens.colorNeutralForeground1,
+  },
+  docMeta: {
+    fontSize: '11px',
+    color: tokens.colorNeutralForeground3,
+    marginTop: '2px',
+  },
+  docActions: {
+    display: 'flex',
+    gap: '8px',
+    flexWrap: 'wrap',
+  },
+  actionBtn: {
+    padding: '4px 10px',
+    fontSize: '12px',
+    fontWeight: 600,
+    borderRadius: '4px',
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    backgroundColor: tokens.colorNeutralBackground1,
+    color: tokens.colorNeutralForeground1,
+    cursor: 'pointer',
+    textDecoration: 'none',
+    display: 'inline-flex',
+    alignItems: 'center',
+    ':hover': {
+      backgroundColor: tokens.colorNeutralBackground3,
+    },
+  },
+  // Dialog popup styling
+  dialogForm: {
+    display: 'grid',
+    gap: '16px',
+    padding: '8px 0',
+  },
+  emptyState: {
+    padding: '32px 0',
+    textAlign: 'center',
+    color: tokens.colorNeutralForeground3,
+    fontSize: '13px',
+  },
+})
+
+function formatPhone(phone: string | null) {
+  if (!phone) return '—'
+  const slovak = /^\+421(\d{3})(\d{3})(\d{3})$/.exec(phone)
+  return slovak ? `+421 ${slovak[1]} ${slovak[2]} ${slovak[3]}` : phone
+}
+
+function formatBytes(bytes: number) {
+  if (!bytes || bytes === 0) return '0 B'
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`
+}
+
+function formatDate(iso: string) {
+  if (!iso) return '—'
+  try {
+    const d = new Date(iso)
+    return d.toLocaleDateString('sk-SK')
+  } catch {
+    return iso
+  }
+}
+
+const docTypeLabels: Record<string, string> = {
+  životopis: 'Životopis (CV)',
+  cv: 'Životopis (CV)',
+  motivačný_list: 'Motivačný list',
+  motivacny_list: 'Motivačný list',
+  iné: 'Iné',
+  ine: 'Iné',
+}
+
+export function StaffCandidateDetailPage() {
+  const styles = useStyles()
+  const { jobPostId = '', applicationId = '' } = useParams()
+  const { data: application, error, isPending, refetch } = useApplication(applicationId)
+  const { data: post } = useManagedJobPost(jobPostId)
+  const { data: me } = useCurrentStaff()
+  const [activeTab, setActiveTab] = useState<'info' | 'documents' | 'evaluations'>('info')
+  const [isEditOpen, setIsEditOpen] = useState(false)
+
+  const back = (
+    <Link className={styles.back} to={`/staff/jobs/${jobPostId}`}>
+      <ChevronLeftRegular aria-hidden="true" /> Späť na pracovnú pozíciu
+    </Link>
+  )
+
+  if (isPending) {
+    return (
+      <div className={styles.page}>
+        {back}
+        <p className={styles.subtitle} style={{ marginTop: 20 }}>
+          Načítava sa…
+        </p>
+      </div>
+    )
+  }
+
+  if (error || !application) {
+    return (
+      <div className={styles.page}>
+        {back}
+        <h1 className={styles.name} style={{ marginTop: 20 }}>Detail kandidáta</h1>
+        <MessageBar intent="error" style={{ marginTop: 16, maxWidth: 900 }}>
+          <MessageBarBody>
+            {error instanceof ApiError && error.status === 404
+              ? 'Kandidát nebol nájdený alebo nemáte oprávnenie na zobrazenie jeho detailu.'
+              : 'Kandidáta sa nepodarilo načítať.'}
+          </MessageBarBody>
+        </MessageBar>
+      </div>
+    )
+  }
+
+  // Recruiter assigned to this post or Admin can edit candidate
+  const canEdit =
+    me?.roles.includes('Admin') ||
+    (me?.roles.includes('Recruiter') &&
+      (!post?.recruiterId || post.recruiterId === me.id))
+
+  return (
+    <div className={styles.page}>
+      {back}
+
+      <div className={styles.header}>
+        <h1 className={styles.name}>
+          {application.firstName} {application.lastName}
+        </h1>
+        <ApplicationStatusBadge status={application.status} />
+      </div>
+
+      <p className={styles.subtitle}>
+        Pracovná pozícia: {application.jobPost?.title ?? post?.title ?? '—'}
+      </p>
+
+      <TabList
+        className={styles.tabList}
+        selectedValue={activeTab}
+        onTabSelect={(_, data) =>
+          setActiveTab(data.value as 'info' | 'documents' | 'evaluations')
+        }
+      >
+        <Tab value="info">Základné informácie</Tab>
+        <Tab value="documents">Dokumenty</Tab>
+        <Tab value="evaluations">Hodnotenia</Tab>
+      </TabList>
+
+      {activeTab === 'info' && (
+        <div className={styles.card}>
+          <div className={styles.cardHeader}>
+            <h2 className={styles.cardHeading}>Údaje kandidáta</h2>
+            {canEdit && (
+              <Button
+                className={styles.primaryButton}
+                onClick={() => setIsEditOpen(true)}
+              >
+                Upraviť údaje
+              </Button>
+            )}
+          </div>
+
+          <h3 className={styles.sectionTitle}>Osobné údaje</h3>
+          <div className={styles.factsGrid}>
+            <div className={styles.factItem}>
+              <span className={styles.factLabel}>E-mail</span>
+              <span className={styles.factValue}>{application.email}</span>
+            </div>
+            <div className={styles.factItem}>
+              <span className={styles.factLabel}>Telefónne číslo</span>
+              <span className={styles.factValue}>
+                {formatPhone(application.phoneNumber)}
+              </span>
+            </div>
+          </div>
+
+          <h3 className={styles.sectionTitle}>Údaje k pracovnej pozícii</h3>
+          <div className={styles.factsGridThree}>
+            <div className={styles.factItem}>
+              <span className={styles.factLabel}>Typ úväzku</span>
+              <span className={styles.factValue}>
+                {post ? employmentTypeLabels[post.employmentType] : '—'}
+              </span>
+            </div>
+            <div className={styles.factItem}>
+              <span className={styles.factLabel}>Lokalita</span>
+              <span className={styles.factValue}>{post?.location ?? '—'}</span>
+            </div>
+            <div className={styles.factItem}>
+              <span className={styles.factLabel}>Oddelenie</span>
+              <span className={styles.factValue}>{post?.department ?? '—'}</span>
+            </div>
+            <div className={styles.factItem}>
+              <span className={styles.factLabel}>Počet otvorených miest</span>
+              <span className={styles.factValue}>{post?.openPositions ?? '—'}</span>
+            </div>
+            <div className={styles.factItem}>
+              <span className={styles.factLabel}>Výška mzdy</span>
+              <span className={styles.factValue}>
+                {post ? `od ${formatEuros(post.salary)}` : '—'}
+              </span>
+            </div>
+            <div className={styles.factItem}>
+              <span className={styles.factLabel}>Frekvencia vyplácania</span>
+              <span className={styles.factValue}>
+                {post ? paymentFrequencyLabels[post.paymentType] : '—'}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'documents' && (
+        <div className={styles.card}>
+          <div className={styles.cardHeader}>
+            <h2 className={styles.cardHeading}>Priradené dokumenty</h2>
+            {canEdit && (
+              <Button className={styles.primaryButton} disabled>
+                Nahrať nový dokument
+              </Button>
+            )}
+          </div>
+
+          {application.documents.length === 0 ? (
+            <div className={styles.emptyState}>
+              Kandidát nemá priradené žiadne dokumenty.
+            </div>
+          ) : (
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th className={styles.th}>Názov súboru</th>
+                  <th className={styles.th}>Typ</th>
+                  <th className={styles.th}>Nahral / Dátum</th>
+                  <th className={styles.th}>Akcie</th>
+                </tr>
+              </thead>
+              <tbody>
+                {application.documents.map((doc) => (
+                  <DocumentRow
+                    key={doc.id}
+                    doc={doc}
+                    uploader={application.isManual ? 'Recruiter' : 'Uchádzač'}
+                    styles={styles}
+                  />
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'evaluations' && (
+        <div className={styles.card}>
+          <h2 className={styles.cardHeading}>Hodnotenia</h2>
+          <div className={styles.emptyState}>
+            Zatiaľ neboli pridané žiadne hodnotenia.
+          </div>
+        </div>
+      )}
+
+      {isEditOpen && (
+        <EditCandidateDialog
+          application={application}
+          open={isEditOpen}
+          onClose={() => setIsEditOpen(false)}
+          onSuccess={() => {
+            setIsEditOpen(false)
+            void refetch()
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function DocumentRow({
+  doc,
+  uploader,
+  styles,
+}: {
+  doc: { id: string; type: string; fileId: string; createdAt: string }
+  uploader: string
+  styles: ReturnType<typeof useStyles>
+}) {
+  const { data: fileInfo } = useFileDownloadUrl(doc.fileId)
+  const [viewing, setViewing] = useState(false)
+
+  async function handleView() {
+    if (!fileInfo?.url) return
+    setViewing(true)
+    try {
+      const response = await fetch(fileInfo.url)
+      const blob = await response.blob()
+      const effectiveType = fileInfo.contentType || blob.type || 'application/pdf'
+      const viewBlob = new Blob([blob], { type: effectiveType })
+      const objectUrl = URL.createObjectURL(viewBlob)
+      window.open(objectUrl, '_blank')
+    } catch {
+      window.open(fileInfo.url, '_blank')
+    } finally {
+      setViewing(false)
+    }
+  }
+
+  return (
+    <tr className={styles.tr}>
+      <td className={styles.td}>
+        <div className={styles.docName}>{fileInfo?.fileName ?? `${doc.type}.pdf`}</div>
+        {fileInfo?.sizeBytes && (
+          <div className={styles.docMeta}>{formatBytes(fileInfo.sizeBytes)}</div>
+        )}
+      </td>
+      <td className={styles.td}>{docTypeLabels[doc.type] ?? doc.type}</td>
+      <td className={styles.td}>
+        {uploader} · {formatDate(doc.createdAt)}
+      </td>
+      <td className={styles.td}>
+        <div className={styles.docActions}>
+          {fileInfo?.url && (
+            <>
+              <button
+                type="button"
+                className={styles.actionBtn}
+                onClick={() => void handleView()}
+                disabled={viewing}
+              >
+                {viewing ? <Spinner size="extra-tiny" /> : 'Zobraziť'}
+              </button>
+              <a
+                className={styles.actionBtn}
+                href={fileInfo.url}
+                download={fileInfo.fileName}
+              >
+                Stiahnuť
+              </a>
+              <button
+                type="button"
+                className={styles.actionBtn}
+              >
+                Upraviť
+              </button>
+            </>
+          )}
+          {!fileInfo?.url && (
+            <>
+              <span style={{ fontSize: '12px', color: tokens.colorNeutralForeground3 }}>
+                Spracováva sa…
+              </span>
+              <button
+                type="button"
+                className={styles.actionBtn}
+              >
+                Upraviť
+              </button>
+            </>
+          )}
+        </div>
+      </td>
+    </tr>
+  )
+}
+
+function EditCandidateDialog({
+  application,
+  open,
+  onClose,
+  onSuccess,
+}: {
+  application: ApplicationDetail
+  open: boolean
+  onClose: () => void
+  onSuccess: () => void
+}) {
+  const styles = useStyles()
+  const updateApplication = useUpdateApplication()
+  const [values, setValues] = useState({
+    firstName: application.firstName,
+    lastName: application.lastName,
+    email: application.email,
+    phoneNumber: application.phoneNumber ?? '',
+  })
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [submitError, setSubmitError] = useState<string | null>(null)
+
+  function validate() {
+    const nextErrors: Record<string, string> = {}
+    const firstName = values.firstName.trim()
+    const lastName = values.lastName.trim()
+    const email = values.email.trim()
+    const phone = values.phoneNumber.trim()
+
+    if (!firstName || firstName.length > 100)
+      nextErrors.firstName = 'Meno je povinné a musí mať najviac 100 znakov.'
+    if (!lastName || lastName.length > 100)
+      nextErrors.lastName = 'Priezvisko je povinné a musí mať najviac 100 znakov.'
+    if (!email || email.length > 254 || !emailPattern.test(email))
+      nextErrors.email = 'Zadajte platnú e-mailovú adresu.'
+    if (phone && !phonePattern.test(phone))
+      nextErrors.phoneNumber = 'Telefón zadajte vo formáte +421905123456 bez medzier.'
+
+    setErrors(nextErrors)
+    return Object.keys(nextErrors).length === 0
+  }
+
+  async function handleSave() {
+    setSubmitError(null)
+    if (!validate()) return
+
+    try {
+      await updateApplication.mutateAsync({
+        id: application.id,
+        firstName: values.firstName.trim(),
+        lastName: values.lastName.trim(),
+        email: values.email.trim(),
+        phoneNumber: values.phoneNumber.trim() || null,
+        version: application.version,
+      })
+      onSuccess()
+    } catch (error) {
+      if (error instanceof ApiError) {
+        const fieldErrors = problemFieldErrors(error)
+        if (Object.keys(fieldErrors).length > 0) {
+          setErrors(fieldErrors)
+          return
+        }
+      }
+      setSubmitError(problemMessage(error as Error))
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(_, data) => !data.open && onClose()}>
+      <DialogSurface>
+        <DialogBody>
+          <DialogTitle>Upraviť údaje kandidáta</DialogTitle>
+          <DialogContent>
+            {submitError && (
+              <MessageBar intent="error" style={{ marginBottom: 12 }}>
+                <MessageBarBody>{submitError}</MessageBarBody>
+              </MessageBar>
+            )}
+            <div className={styles.dialogForm}>
+              <Field label="Meno *" validationMessage={errors.firstName}>
+                <Input
+                  value={values.firstName}
+                  onChange={(_, data) =>
+                    setValues((v) => ({ ...v, firstName: data.value }))
+                  }
+                />
+              </Field>
+              <Field label="Priezvisko *" validationMessage={errors.lastName}>
+                <Input
+                  value={values.lastName}
+                  onChange={(_, data) =>
+                    setValues((v) => ({ ...v, lastName: data.value }))
+                  }
+                />
+              </Field>
+              <Field label="E-mail *" validationMessage={errors.email}>
+                <Input
+                  type="email"
+                  value={values.email}
+                  onChange={(_, data) =>
+                    setValues((v) => ({ ...v, email: data.value }))
+                  }
+                />
+              </Field>
+              <Field label="Telefón" validationMessage={errors.phoneNumber}>
+                <Input
+                  type="tel"
+                  placeholder="+421 ..."
+                  value={values.phoneNumber}
+                  onChange={(_, data) =>
+                    setValues((v) => ({ ...v, phoneNumber: data.value }))
+                  }
+                />
+              </Field>
+            </div>
+          </DialogContent>
+          <DialogActions>
+            <Button
+              appearance="secondary"
+              onClick={onClose}
+              disabled={updateApplication.isPending}
+            >
+              Zrušiť
+            </Button>
+            <Button
+              className={styles.primaryButton}
+              onClick={() => void handleSave()}
+              disabled={updateApplication.isPending}
+            >
+              {updateApplication.isPending ? 'Ukladá sa…' : 'Uložiť zmeny'}
+            </Button>
+          </DialogActions>
+        </DialogBody>
+      </DialogSurface>
+    </Dialog>
+  )
+}
