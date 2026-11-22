@@ -317,9 +317,10 @@ function Applicants({
     label: applicationStatusLabels[status],
   }))
   // Recruiters and admins add applicants by hand (roles-permissions.md §3); the API enforces it, here it shapes the UI.
-  const canCreateApplicant =
-    post.status === 'published' &&
-    (me?.roles.some((role) => ['Recruiter', 'Admin'].includes(role)) ?? false)
+  const canManageCandidates =
+    me?.roles.includes('Admin') ||
+    (me?.roles.includes('Recruiter') && (!post.recruiterId || post.recruiterId === me.id))
+  const canCreateApplicant = post.status === 'published' && canManageCandidates
   // The applicant list has no best-match sort, only newest or oldest first.
   const list = useJobPostListParams({ relevance: false })
   // A status the caller cannot see (e.g. a shared link with `nová žiadosť`) is dropped rather than sent.
@@ -369,14 +370,16 @@ function Applicants({
       compact: true,
       render: (a) => (
         <div className={styles.actionButtons}>
-          <Link
-            className={styles.actionIcon}
-            to={`/staff/jobs/${jobPostId}/kandidati/${a.id}/upravit`}
-            aria-label={`Upraviť kandidáta ${a.firstName} ${a.lastName}`}
-            title="Upraviť kandidáta"
-          >
-            <EditRegular aria-hidden="true" />
-          </Link>
+          {canManageCandidates && (
+            <Link
+              className={styles.actionIcon}
+              to={`/staff/jobs/${jobPostId}/kandidati/${a.id}/upravit`}
+              aria-label={`Upraviť kandidáta ${a.firstName} ${a.lastName}`}
+              title="Upraviť kandidáta"
+            >
+              <EditRegular aria-hidden="true" />
+            </Link>
+          )}
           <Link
             className={styles.actionIcon}
             to={`/staff/jobs/${jobPostId}/kandidati/${a.id}`}

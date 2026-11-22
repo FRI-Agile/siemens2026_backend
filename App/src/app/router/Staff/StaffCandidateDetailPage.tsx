@@ -307,9 +307,9 @@ export function StaffCandidateDetailPage() {
 
   // Recruiter assigned to this post or Admin can edit candidate
   const canEdit =
-    me?.roles.includes('Admin') ||
-    (me?.roles.includes('Recruiter') &&
-      (!post?.recruiterId || post.recruiterId === me.id))
+    Boolean(me?.roles.includes('Admin')) ||
+    (Boolean(me?.roles.includes('Recruiter')) &&
+      (!post?.recruiterId || post.recruiterId === me?.id))
 
   return (
     <div className={styles.page}>
@@ -434,6 +434,7 @@ export function StaffCandidateDetailPage() {
                     doc={doc}
                     uploader={application.isManual ? 'Recruiter' : 'Uchádzač'}
                     styles={styles}
+                    canEdit={canEdit}
                   />
                 ))}
               </tbody>
@@ -470,10 +471,12 @@ function DocumentRow({
   doc,
   uploader,
   styles,
+  canEdit,
 }: {
   doc: { id: string; type: string; fileId: string; createdAt: string }
   uploader: string
   styles: ReturnType<typeof useStyles>
+  canEdit: boolean
 }) {
   const { data: fileInfo } = useFileDownloadUrl(doc.fileId)
   const [viewing, setViewing] = useState(false)
@@ -526,12 +529,14 @@ function DocumentRow({
               >
                 Stiahnuť
               </a>
-              <button
-                type="button"
-                className={styles.actionBtn}
-              >
-                Upraviť
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  className={styles.actionBtn}
+                >
+                  Upraviť
+                </button>
+              )}
             </>
           )}
           {!fileInfo?.url && (
@@ -539,12 +544,14 @@ function DocumentRow({
               <span style={{ fontSize: '12px', color: tokens.colorNeutralForeground3 }}>
                 Spracováva sa…
               </span>
-              <button
-                type="button"
-                className={styles.actionBtn}
-              >
-                Upraviť
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  className={styles.actionBtn}
+                >
+                  Upraviť
+                </button>
+              )}
             </>
           )}
         </div>
