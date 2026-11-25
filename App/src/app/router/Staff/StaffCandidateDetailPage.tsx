@@ -103,7 +103,7 @@ const useStyles = makeStyles({
   cardHeading: {
     margin: 0,
     color: tokens.colorNeutralForeground1,
-    fontSize: '18px',
+    fontSize: '22px',
     fontWeight: 700,
   },
   primaryButton: {
@@ -122,10 +122,10 @@ const useStyles = makeStyles({
     },
   },
   sectionTitle: {
-    margin: '8px 0 0',
+    margin: '12px 0 4px',
     color: tokens.colorNeutralForeground1,
-    fontSize: '16px',
-    fontWeight: 600,
+    fontSize: '18px',
+    fontWeight: 700,
   },
   factsGrid: {
     display: 'grid',

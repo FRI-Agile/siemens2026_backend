@@ -6,10 +6,8 @@ import {
   tokens,
 } from '@fluentui/react-components'
 import {
-  AddRegular,
   ChevronLeftRegular,
   EditRegular,
-  PersonRegular,
 } from '@fluentui/react-icons'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -18,6 +16,7 @@ import {
   useJobPostApplications,
   visibleApplicationStatuses,
   type ApplicationListItem,
+  type ApplicationStatus,
 } from '../../../features/recruitment/applications.ts'
 import {
   FilterChecks,
@@ -159,6 +158,70 @@ const useStyles = makeStyles({
     gap: '16px',
     paddingTop: '16px',
     borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
+  },
+  filterTabs: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+  },
+  filterTabActive: {
+    backgroundColor: '#EA580C',
+    color: '#FFFFFF',
+    fontWeight: 600,
+    borderRadius: '6px',
+    padding: '6px 16px',
+    fontSize: '13px',
+    borderTopWidth: '0px',
+    borderBottomWidth: '0px',
+    borderLeftWidth: '0px',
+    borderRightWidth: '0px',
+    cursor: 'pointer',
+    ':hover': {
+      backgroundColor: '#C2410C',
+      color: '#FFFFFF',
+    },
+  },
+  filterTabInactive: {
+    backgroundColor: '#FFFFFF',
+    color: '#334155',
+    fontWeight: 500,
+    borderRadius: '6px',
+    padding: '6px 16px',
+    fontSize: '13px',
+    borderTopWidth: '1px',
+    borderTopStyle: 'solid',
+    borderTopColor: '#E2E8F0',
+    borderBottomWidth: '1px',
+    borderBottomStyle: 'solid',
+    borderBottomColor: '#E2E8F0',
+    borderLeftWidth: '1px',
+    borderLeftStyle: 'solid',
+    borderLeftColor: '#E2E8F0',
+    borderRightWidth: '1px',
+    borderRightStyle: 'solid',
+    borderRightColor: '#E2E8F0',
+    cursor: 'pointer',
+    ':hover': {
+      backgroundColor: '#F8FAFC',
+    },
+  },
+  newCandidateButton: {
+    backgroundColor: '#EA580C',
+    color: '#FFFFFF',
+    fontWeight: 600,
+    borderRadius: '6px',
+    borderTopWidth: '0px',
+    borderBottomWidth: '0px',
+    borderLeftWidth: '0px',
+    borderRightWidth: '0px',
+    ':hover': {
+      backgroundColor: '#C2410C',
+      color: '#FFFFFF',
+    },
+    ':active': {
+      backgroundColor: '#9A3412',
+      color: '#FFFFFF',
+    },
   },
   name: {
     color: tokens.colorNeutralForeground1,
@@ -309,6 +372,7 @@ function Applicants({
   onCreate: () => void
 }) {
   const styles = useStyles()
+  const navigate = useNavigate()
   const { data: me } = useCurrentStaff()
   const jobPostId = post.id
   const allowedStatuses = visibleApplicationStatuses(me, post)
@@ -349,6 +413,37 @@ function Applicants({
             ? 'Nenašli sa žiadni uchádzači.'
             : 'Na túto pozíciu sa zatiaľ nikto neprihlásil.'
 
+  const activeGroupStatuses: ApplicationStatus[] = [
+    'nová žiadosť',
+    'predvýber',
+    'pohovor',
+    'ponuka',
+  ]
+  const closedGroupStatuses: ApplicationStatus[] = ['prijatý', 'odmietnutý']
+
+  const setGroupStatuses = (group: 'active' | 'closed') => {
+    const targetStatuses =
+      group === 'active' ? activeGroupStatuses : closedGroupStatuses
+    const nextStatuses = targetStatuses.filter((s) => allowedStatuses.includes(s))
+    list.update({
+      stav: nextStatuses,
+    })
+  }
+
+  const isCurrentActive =
+    statuses.length > 0 &&
+    statuses.every((s) => activeGroupStatuses.includes(s)) &&
+    activeGroupStatuses
+      .filter((s) => allowedStatuses.includes(s))
+      .every((s) => statuses.includes(s))
+
+  const isCurrentClosed =
+    statuses.length > 0 &&
+    statuses.every((s) => closedGroupStatuses.includes(s)) &&
+    closedGroupStatuses
+      .filter((s) => allowedStatuses.includes(s))
+      .every((s) => statuses.includes(s))
+
   const columns: ListColumn<ApplicationListItem>[] = [
     {
       header: 'Meno',
@@ -365,31 +460,8 @@ function Applicants({
       render: (a) => <ApplicationStatusBadge status={a.status} />,
     },
     {
-      header: 'Akcie',
-      hideHeader: true,
-      compact: true,
-      render: (a) => (
-        <div className={styles.actionButtons}>
-          {canManageCandidates && (
-            <Link
-              className={styles.actionIcon}
-              to={`/staff/jobs/${jobPostId}/kandidati/${a.id}/upravit`}
-              aria-label={`Upraviť kandidáta ${a.firstName} ${a.lastName}`}
-              title="Upraviť kandidáta"
-            >
-              <EditRegular aria-hidden="true" />
-            </Link>
-          )}
-          <Link
-            className={styles.actionIcon}
-            to={`/staff/jobs/${jobPostId}/kandidati/${a.id}`}
-            aria-label={`Detaily kandidáta ${a.firstName} ${a.lastName}`}
-            title="Detaily kandidáta"
-          >
-            <PersonRegular aria-hidden="true" />
-          </Link>
-        </div>
-      ),
+      header: 'Pracovná pozícia',
+      render: () => post.title,
     },
   ]
 
@@ -405,12 +477,11 @@ function Applicants({
         action={
           canCreateApplicant && (
             <Button
-              appearance="primary"
+              className={styles.newCandidateButton}
               size="large"
-              icon={<AddRegular />}
               onClick={onCreate}
             >
-              Vytvoriť kandidáta
+              Nový kandidát
             </Button>
           )
         }
@@ -430,9 +501,32 @@ function Applicants({
           onChange={list.setSort}
         />
       </JobPostListToolbar>
+
+      <div className={styles.filterTabs}>
+        <button
+          type="button"
+          className={
+            isCurrentActive ? styles.filterTabActive : styles.filterTabInactive
+          }
+          onClick={() => setGroupStatuses('active')}
+        >
+          Aktívni
+        </button>
+        <button
+          type="button"
+          className={
+            isCurrentClosed ? styles.filterTabActive : styles.filterTabInactive
+          }
+          onClick={() => setGroupStatuses('closed')}
+        >
+          Uzavretí
+        </button>
+      </div>
+
       <ListTable
         columns={columns}
         items={data?.items ?? []}
+        onRowClick={(a) => void navigate(`/staff/jobs/${jobPostId}/kandidati/${a.id}`)}
         message={message}
         busy={isPlaceholderData}
       />

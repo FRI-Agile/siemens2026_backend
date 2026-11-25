@@ -433,11 +433,13 @@ export interface ListColumn<T> {
 export function ListTable<T extends { id: string }>({
   columns,
   items,
+  onRowClick,
   message,
   busy,
 }: {
   columns: readonly ListColumn<T>[]
   items: readonly T[]
+  onRowClick?: (item: T) => void
   message?: string
   busy: boolean
 }) {
@@ -473,7 +475,20 @@ export function ListTable<T extends { id: string }>({
             </tr>
           ) : (
             items.map((item) => (
-              <tr className={styles.row} key={item.id}>
+              <tr
+                className={styles.row}
+                key={item.id}
+                style={onRowClick ? { cursor: 'pointer' } : undefined}
+                onClick={
+                  onRowClick
+                    ? (e) => {
+                        const target = e.target as HTMLElement
+                        if (target.closest('a, button, input, select, textarea')) return
+                        onRowClick(item)
+                      }
+                    : undefined
+                }
+              >
                 {columns.map((column) => (
                   <td
                     key={column.header}
