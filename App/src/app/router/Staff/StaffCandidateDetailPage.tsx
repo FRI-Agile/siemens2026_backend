@@ -17,8 +17,9 @@ import {
   tokens,
 } from '@fluentui/react-components'
 import { ChevronLeftRegular } from '@fluentui/react-icons'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { renderAsync } from 'docx-preview'
 import {
   useApplication,
   useFileDownloadUrl,
@@ -227,6 +228,23 @@ const useStyles = makeStyles({
     textAlign: 'center',
     color: tokens.colorNeutralForeground3,
     fontSize: '13px',
+  },
+  docxContainer: {
+    width: '100%',
+    maxHeight: '75vh',
+    overflowY: 'auto',
+    backgroundColor: '#F8FAFC',
+    padding: '16px',
+    borderRadius: '8px',
+    boxSizing: 'border-box',
+    '& .docx-wrapper': {
+      backgroundColor: 'transparent',
+      padding: '0',
+    },
+    '& .docx': {
+      boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+      margin: '0 auto 16px',
+    },
   },
 })
 
@@ -480,6 +498,12 @@ function DocumentRow({
 }) {
   const { data: fileInfo } = useFileDownloadUrl(doc.fileId)
   const [viewing, setViewing] = useState(false)
+  const [docxBlob, setDocxBlob] = useState<Blob | null>(null)
+  const [isDocxOpen, setIsDocxOpen] = useState(false)
+
+  const isDocx =
+    fileInfo?.fileName?.toLowerCase().endsWith('.docx') ||
+    fileInfo?.contentType?.includes('wordprocessingml')
 
   async function handleView() {
     if (!fileInfo?.url) return
@@ -487,6 +511,13 @@ function DocumentRow({
     try {
       const response = await fetch(fileInfo.url)
       const blob = await response.blob()
+
+      if (isDocx) {
+        setDocxBlob(blob)
+        setIsDocxOpen(true)
+        return
+      }
+
       const effectiveType = fileInfo.contentType || blob.type || 'application/pdf'
       const viewBlob = new Blob([blob], { type: effectiveType })
       const objectUrl = URL.createObjectURL(viewBlob)
@@ -499,64 +530,179 @@ function DocumentRow({
   }
 
   return (
-    <tr className={styles.tr}>
-      <td className={styles.td}>
-        <div className={styles.docName}>{fileInfo?.fileName ?? `${doc.type}.pdf`}</div>
-        {fileInfo?.sizeBytes && (
-          <div className={styles.docMeta}>{formatBytes(fileInfo.sizeBytes)}</div>
-        )}
-      </td>
-      <td className={styles.td}>{docTypeLabels[doc.type] ?? doc.type}</td>
-      <td className={styles.td}>
-        {uploader} · {formatDate(doc.createdAt)}
-      </td>
-      <td className={styles.td}>
-        <div className={styles.docActions}>
-          {fileInfo?.url && (
-            <>
-              <button
-                type="button"
-                className={styles.actionBtn}
-                onClick={() => void handleView()}
-                disabled={viewing}
+    <>
+      <tr className={styles.tr}>
+        <td className={styles.td}>
+          <div className={styles.docName}>{fileInfo?.fileName ?? `${doc.type}.pdf`}</div>
+          {fileInfo?.sizeBytes && (
+            <div className={styles.docMeta}>{formatBytes(fileInfo.sizeBytes)}</div>
+          )}
+        </td>
+        <td className={styles.td}>{docTypeLabels[doc.type] ?? doc.type}</td>
+        <td className={styles.td}>
+          {uploader} · {formatDate(doc.createdAt)}
+        </td>
+        <td className={styles.td}>
+          <div className={styles.docActions}>
+            {fileInfo?.url && (
+              <>
+                <button
+                  type="button"
+                  className={styles.actionBtn}
+                  onClick={() => void handleView()}
+                  disabled={viewing}
+                >
+                  {viewing ? <Spinner size="extra-tiny" /> : 'Zobraziť'}
+                </button>
+                <a
+                  className={styles.actionBtn}
+                  href={fileInfo.url}
+                  download={fileInfo.fileName}
+                >
+                  Stiahnuť
+                </a>
+                {canEdit && (
+                  <button
+                    type="button"
+                    className={styles.actionBtn}
+                  >
+                    Upraviť
+                  </button>
+                )}
+              </>
+            )}
+            {!fileInfo?.url && (
+              <>
+                <span style={{ fontSize: '12px', color: tokens.colorNeutralForeground3 }}>
+                  Spracováva sa…
+                </span>
+                {canEdit && (
+                  <button
+                    type="button"
+                    className={styles.actionBtn}
+                  >
+                    Upraviť
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </td>
+      </tr>
+
+      {isDocxOpen && docxBlob && (
+        <DocxPreviewDialog
+          fileName={fileInfo?.fileName ?? 'dokument.docx'}
+          blob={docxBlob}
+          open={isDocxOpen}
+          onClose={() => setIsDocxOpen(false)}
+          downloadUrl={fileInfo?.url}
+          styles={styles}
+        />
+      )}
+    </>
+  )
+}
+
+function DocxPreviewDialog({
+  fileName,
+  blob,
+  open,
+  onClose,
+  downloadUrl,
+  styles,
+}: {
+  fileName: string
+  blob: Blob
+  open: boolean
+  onClose: () => void
+  downloadUrl?: string
+  styles: ReturnType<typeof useStyles>
+}) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [loading, setLoading] = useState(true)
+  const [renderError, setRenderError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    async function renderDocx() {
+      if (!containerRef.current) return
+      setLoading(true)
+      setRenderError(null)
+      try {
+        containerRef.current.innerHTML = ''
+        await renderAsync(blob, containerRef.current, undefined, {
+          inWrapper: true,
+          ignoreWidth: false,
+          ignoreHeight: false,
+        })
+      } catch (err) {
+        if (active) {
+          setRenderError(
+            err instanceof Error ? err.message : 'Náhľad dokumentu sa nepodarilo vykresliť.',
+          )
+        }
+      } finally {
+        if (active) {
+          setLoading(false)
+        }
+      }
+    }
+    void renderDocx()
+    return () => {
+      active = false
+    }
+  }, [blob])
+
+  return (
+    <Dialog open={open} onOpenChange={(_, data) => !data.open && onClose()}>
+      <DialogSurface style={{ maxWidth: '900px', width: '90vw' }}>
+        <DialogBody>
+          <DialogTitle
+            action={
+              <Button
+                appearance="subtle"
+                aria-label="Zavrieť"
+                onClick={onClose}
               >
-                {viewing ? <Spinner size="extra-tiny" /> : 'Zobraziť'}
-              </button>
-              <a
-                className={styles.actionBtn}
-                href={fileInfo.url}
-                download={fileInfo.fileName}
-              >
+                ✕
+              </Button>
+            }
+          >
+            Náhľad: {fileName}
+          </DialogTitle>
+          <DialogContent style={{ padding: '12px 0' }}>
+            {loading && (
+              <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
+                <Spinner label="Načítava sa náhľad dokumentu…" />
+              </div>
+            )}
+            {renderError && (
+              <MessageBar intent="warning" style={{ marginBottom: 16 }}>
+                <MessageBarBody>
+                  {renderError}. Môžete si súbor stiahnuť a otvoriť v programe Microsoft Word.
+                </MessageBarBody>
+              </MessageBar>
+            )}
+            <div
+              ref={containerRef}
+              className={styles.docxContainer}
+              style={{ display: loading ? 'none' : 'block' }}
+            />
+          </DialogContent>
+          <DialogActions>
+            {downloadUrl && (
+              <Button as="a" href={downloadUrl} download={fileName} appearance="secondary">
                 Stiahnuť
-              </a>
-              {canEdit && (
-                <button
-                  type="button"
-                  className={styles.actionBtn}
-                >
-                  Upraviť
-                </button>
-              )}
-            </>
-          )}
-          {!fileInfo?.url && (
-            <>
-              <span style={{ fontSize: '12px', color: tokens.colorNeutralForeground3 }}>
-                Spracováva sa…
-              </span>
-              {canEdit && (
-                <button
-                  type="button"
-                  className={styles.actionBtn}
-                >
-                  Upraviť
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      </td>
-    </tr>
+              </Button>
+            )}
+            <Button appearance="primary" onClick={onClose}>
+              Zavrieť
+            </Button>
+          </DialogActions>
+        </DialogBody>
+      </DialogSurface>
+    </Dialog>
   )
 }
 
