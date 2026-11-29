@@ -22,6 +22,7 @@ import { Link, useParams } from 'react-router'
 import { renderAsync } from 'docx-preview'
 import {
   useApplication,
+  useDeleteApplicationDocument,
   useFileDownloadUrl,
   useUpdateApplication,
   type ApplicationDetail,
@@ -449,10 +450,12 @@ export function StaffCandidateDetailPage() {
                 {application.documents.map((doc) => (
                   <DocumentRow
                     key={doc.id}
+                    applicationId={application.id}
                     doc={doc}
                     uploader={application.isManual ? 'Recruiter' : 'Uchádzač'}
                     styles={styles}
                     canEdit={canEdit}
+                    onDeleted={() => void refetch()}
                   />
                 ))}
               </tbody>
@@ -486,20 +489,28 @@ export function StaffCandidateDetailPage() {
 }
 
 function DocumentRow({
+  applicationId,
   doc,
   uploader,
   styles,
   canEdit,
+  onDeleted,
 }: {
+  applicationId: string
   doc: { id: string; type: string; fileId: string; createdAt: string }
   uploader: string
   styles: ReturnType<typeof useStyles>
   canEdit: boolean
+  onDeleted: () => void
 }) {
   const { data: fileInfo } = useFileDownloadUrl(doc.fileId)
+  const deleteDocument = useDeleteApplicationDocument()
   const [viewing, setViewing] = useState(false)
   const [docxBlob, setDocxBlob] = useState<Blob | null>(null)
   const [isDocxOpen, setIsDocxOpen] = useState(false)
+  const [isEditOpen, setIsEditOpen] = useState(false)
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const isDocx =
     fileInfo?.fileName?.toLowerCase().endsWith('.docx') ||
@@ -529,11 +540,27 @@ function DocumentRow({
     }
   }
 
+  async function handleConfirmDelete() {
+    setDeleteError(null)
+    try {
+      await deleteDocument.mutateAsync({
+        applicationId,
+        documentId: doc.id,
+      })
+      setIsDeleteOpen(false)
+      onDeleted()
+    } catch (error) {
+      setDeleteError(problemMessage(error as Error))
+    }
+  }
+
+  const displayFileName = fileInfo?.fileName ?? `${doc.type}.pdf`
+
   return (
     <>
       <tr className={styles.tr}>
         <td className={styles.td}>
-          <div className={styles.docName}>{fileInfo?.fileName ?? `${doc.type}.pdf`}</div>
+          <div className={styles.docName}>{displayFileName}</div>
           {fileInfo?.sizeBytes && (
             <div className={styles.docMeta}>{formatBytes(fileInfo.sizeBytes)}</div>
           )}
@@ -565,6 +592,7 @@ function DocumentRow({
                   <button
                     type="button"
                     className={styles.actionBtn}
+                    onClick={() => setIsEditOpen(true)}
                   >
                     Upraviť
                   </button>
@@ -580,6 +608,7 @@ function DocumentRow({
                   <button
                     type="button"
                     className={styles.actionBtn}
+                    onClick={() => setIsEditOpen(true)}
                   >
                     Upraviť
                   </button>
@@ -599,6 +628,172 @@ function DocumentRow({
           downloadUrl={fileInfo?.url}
           styles={styles}
         />
+      )}
+
+      {canEdit && isEditOpen && (
+        <Dialog
+          open={isEditOpen}
+          onOpenChange={(_, data) => {
+            if (!data.open) setIsEditOpen(false)
+          }}
+        >
+          <DialogSurface style={{ maxWidth: '480px', width: '90vw' }}>
+            <DialogBody>
+              <DialogTitle>Upraviť dokument</DialogTitle>
+              <DialogContent style={{ display: 'grid', gap: '16px', paddingTop: '12px' }}>
+                <div style={{ fontWeight: 700, fontSize: '14px', color: '#0F172A' }}>
+                  {displayFileName}
+                </div>
+
+                <div style={{ display: 'grid', gap: '6px' }}>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      color: '#64748B',
+                      letterSpacing: '0.04em',
+                    }}
+                  >
+                    TYP DOKUMENTU
+                  </span>
+                  <div
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      backgroundColor: '#F1F5F9',
+                      border: '1px solid #E2E8F0',
+                      fontSize: '14px',
+                      color: '#334155',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <span>{docTypeLabels[doc.type] ?? doc.type}</span>
+                    <span style={{ fontSize: '10px', color: '#64748B' }}>▾</span>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gap: '6px' }}>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      color: '#64748B',
+                      letterSpacing: '0.04em',
+                    }}
+                  >
+                    SÚBOR *
+                  </span>
+                  <div
+                    style={{
+                      border: '1px dashed #CBD5E1',
+                      borderRadius: '8px',
+                      backgroundColor: '#F8FAFC',
+                      padding: '24px 16px',
+                      textAlign: 'center',
+                      display: 'grid',
+                      gap: '4px',
+                    }}
+                  >
+                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>
+                      Kliknite pre výber súboru
+                    </span>
+                    <span style={{ fontSize: '12px', color: '#64748B' }}>
+                      PDF, DOC, DOCX, JPG, PNG · max. 10 MB
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <Button
+                    appearance="secondary"
+                    style={{
+                      backgroundColor: '#FEE2E2',
+                      color: '#B91C1C',
+                      border: 'none',
+                      fontWeight: 600,
+                      borderRadius: '6px',
+                      padding: '10px 18px',
+                    }}
+                    onClick={() => {
+                      setIsEditOpen(false)
+                      setDeleteError(null)
+                      setIsDeleteOpen(true)
+                    }}
+                  >
+                    Odstrániť dokument
+                  </Button>
+                </div>
+              </DialogContent>
+              <DialogActions>
+                <Button
+                  appearance="secondary"
+                  style={{ padding: '4px 11px' }}
+                  onClick={() => setIsEditOpen(false)}
+                >
+                  Zrušiť
+                </Button>
+                <Button
+                  className={styles.primaryButton}
+                  style={{ padding: '4px 11px' }}
+                  onClick={() => setIsEditOpen(false)}
+                >
+                  Uložiť zmeny
+                </Button>
+              </DialogActions>
+            </DialogBody>
+          </DialogSurface>
+        </Dialog>
+      )}
+
+      {canEdit && isDeleteOpen && (
+        <Dialog
+          open={isDeleteOpen}
+          onOpenChange={(_, data) => {
+            if (!data.open && !deleteDocument.isPending) {
+              setIsDeleteOpen(false)
+            }
+          }}
+        >
+          <DialogSurface>
+            <DialogBody>
+              <DialogTitle>Odstrániť dokument</DialogTitle>
+              <DialogContent>
+                {deleteError && (
+                  <MessageBar intent="error" style={{ marginBottom: 12 }}>
+                    <MessageBarBody>{deleteError}</MessageBarBody>
+                  </MessageBar>
+                )}
+                <p style={{ margin: '4px 0 0' }}>
+                  Naozaj chcete odstrániť dokument <strong>{displayFileName}</strong>?
+                  Táto akcia je nevratná.
+                </p>
+              </DialogContent>
+              <DialogActions>
+                <Button
+                  appearance="secondary"
+                  onClick={() => setIsDeleteOpen(false)}
+                  disabled={deleteDocument.isPending}
+                >
+                  Zrušiť
+                </Button>
+                <Button
+                  appearance="primary"
+                  style={{
+                    backgroundColor: '#DC2626',
+                    color: '#FFFFFF',
+                    border: 'none',
+                  }}
+                  onClick={() => void handleConfirmDelete()}
+                  disabled={deleteDocument.isPending}
+                >
+                  {deleteDocument.isPending ? 'Odstraňuje sa…' : 'Odstrániť'}
+                </Button>
+              </DialogActions>
+            </DialogBody>
+          </DialogSurface>
+        </Dialog>
       )}
     </>
   )

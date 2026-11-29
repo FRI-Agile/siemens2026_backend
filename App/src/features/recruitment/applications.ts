@@ -234,6 +234,30 @@ export function useUpdateApplication() {
   )
 }
 
+/** `DELETE /api/v1/recruitment/applications/{applicationId}/documents/{documentId}`: remove a candidate's document. */
+export function useDeleteApplicationDocument() {
+  const auth = useStaffAuth()
+
+  return useCommand(
+    async (
+      { applicationId, documentId }: { applicationId: string; documentId: string },
+      idempotencyKey,
+    ) => {
+      const accessToken = await getAccessToken(auth)
+      return request<void>(
+        `/api/v1/recruitment/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(documentId)}`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+          idempotencyKey,
+        },
+      )
+    },
+  )
+}
+
 /** The body of `POST /job-posts/{id}/applications/search`; the API checks the same limits (1 to 100 a page). */
 export interface ApplicationFilter {
   offset: number

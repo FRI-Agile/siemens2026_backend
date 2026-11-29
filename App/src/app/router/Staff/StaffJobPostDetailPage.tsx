@@ -387,8 +387,22 @@ function Applicants({
   const canCreateApplicant = post.status === 'published' && canManageCandidates
   // The applicant list has no best-match sort, only newest or oldest first.
   const list = useJobPostListParams({ relevance: false })
-  // A status the caller cannot see (e.g. a shared link with `nová žiadosť`) is dropped rather than sent.
-  const statuses = listParam(list.params, 'stav', allowedStatuses)
+
+  const activeGroupStatuses: ApplicationStatus[] = [
+    'nová žiadosť',
+    'predvýber',
+    'pohovor',
+    'ponuka',
+  ]
+  const closedGroupStatuses: ApplicationStatus[] = ['prijatý', 'odmietnutý']
+
+  // If no specific 'stav' filter is in URL, default to active candidate statuses
+  const rawStatuses = listParam(list.params, 'stav', allowedStatuses)
+  const isFilterExplicit = list.params.has('stav')
+  const statuses = isFilterExplicit
+    ? rawStatuses
+    : activeGroupStatuses.filter((s) => allowedStatuses.includes(s))
+
   const { data, error, isPending, isPlaceholderData } = useJobPostApplications(
     jobPostId,
     {
@@ -412,14 +426,6 @@ function Applicants({
           : list.search || statuses.length > 0
             ? 'Nenašli sa žiadni uchádzači.'
             : 'Na túto pozíciu sa zatiaľ nikto neprihlásil.'
-
-  const activeGroupStatuses: ApplicationStatus[] = [
-    'nová žiadosť',
-    'predvýber',
-    'pohovor',
-    'ponuka',
-  ]
-  const closedGroupStatuses: ApplicationStatus[] = ['prijatý', 'odmietnutý']
 
   const setGroupStatuses = (group: 'active' | 'closed') => {
     const targetStatuses =
