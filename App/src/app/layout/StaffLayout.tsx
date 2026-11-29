@@ -21,7 +21,7 @@ const useStyles = makeStyles({
   header: {
     position: 'sticky',
     top: 0,
-    zIndex: 1,
+    zIndex: 100,
     display: 'flex',
     alignItems: 'center',
     minHeight: '72px',
@@ -44,6 +44,7 @@ const useStyles = makeStyles({
     backgroundColor: '#1F2933',
     borderTop: '4px solid #9CA3AF',
     overflowY: 'auto',
+    zIndex: 90,
   },
   navigation: {
     display: 'grid',

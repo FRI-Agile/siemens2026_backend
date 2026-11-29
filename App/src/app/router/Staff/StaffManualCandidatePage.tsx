@@ -161,6 +161,7 @@ export function StaffManualCandidatePage() {
         Vyplňte údaje potrebné na vytvorenie kandidáta.
       </p>
       <form
+        noValidate
         className={styles.card}
         onSubmit={(event) => {
           event.preventDefault()

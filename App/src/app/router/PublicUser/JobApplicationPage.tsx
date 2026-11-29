@@ -589,6 +589,7 @@ export function JobApplicationPage() {
       <article className={styles.card}>
         <h1 className={styles.heading}>Podanie žiadosti na pracovnú pozíciu</h1>
         <form
+          noValidate
           onSubmit={(event) => {
             event.preventDefault()
             void handleSubmit(event.currentTarget)
