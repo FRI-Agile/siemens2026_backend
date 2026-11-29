@@ -21,6 +21,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { renderAsync } from 'docx-preview'
 import {
+  useAddApplicationDocument,
   useApplication,
   useDeleteApplicationDocument,
   useFileDownloadUrl,
@@ -290,6 +291,7 @@ export function StaffCandidateDetailPage() {
   const { data: me } = useCurrentStaff()
   const [activeTab, setActiveTab] = useState<'info' | 'documents' | 'evaluations'>('info')
   const [isEditOpen, setIsEditOpen] = useState(false)
+  const [isUploadOpen, setIsUploadOpen] = useState(false)
 
   const back = (
     <Link className={styles.back} to={`/staff/jobs/${jobPostId}`}>
@@ -426,7 +428,10 @@ export function StaffCandidateDetailPage() {
           <div className={styles.cardHeader}>
             <h2 className={styles.cardHeading}>Priradené dokumenty</h2>
             {canEdit && (
-              <Button className={styles.primaryButton} disabled>
+              <Button
+                className={styles.primaryButton}
+                onClick={() => setIsUploadOpen(true)}
+              >
                 Nahrať nový dokument
               </Button>
             )}
@@ -482,6 +487,19 @@ export function StaffCandidateDetailPage() {
             setIsEditOpen(false)
             void refetch()
           }}
+        />
+      )}
+
+      {canEdit && isUploadOpen && (
+        <UploadDocumentDialog
+          applicationId={application.id}
+          open={isUploadOpen}
+          onClose={() => setIsUploadOpen(false)}
+          onSuccess={() => {
+            setIsUploadOpen(false)
+            void refetch()
+          }}
+          styles={styles}
         />
       )}
     </div>
@@ -1032,6 +1050,209 @@ function EditCandidateDialog({
               disabled={updateApplication.isPending}
             >
               {updateApplication.isPending ? 'Ukladá sa…' : 'Uložiť zmeny'}
+            </Button>
+          </DialogActions>
+        </DialogBody>
+      </DialogSurface>
+    </Dialog>
+  )
+}
+
+const ALLOWED_DOCUMENT_EXTENSIONS = ['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png']
+const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024
+
+function UploadDocumentDialog({
+  applicationId,
+  open,
+  onClose,
+  onSuccess,
+  styles,
+}: {
+  applicationId: string
+  open: boolean
+  onClose: () => void
+  onSuccess: () => void
+  styles: ReturnType<typeof useStyles>
+}) {
+  const addDocument = useAddApplicationDocument()
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [docType, setDocType] = useState('')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [validationError, setValidationError] = useState<string | null>(null)
+
+  function validateFile(file: File): string | null {
+    const lowerName = file.name.toLowerCase()
+    const hasAllowedExt = ALLOWED_DOCUMENT_EXTENSIONS.some((ext) =>
+      lowerName.endsWith(ext),
+    )
+    if (!hasAllowedExt) {
+      return 'Nepodporovaný formát súboru. Povolené formáty sú: PDF, DOC, DOCX, JPG, PNG.'
+    }
+    if (file.size > MAX_DOCUMENT_SIZE_BYTES) {
+      return 'Súbor je príliš veľký. Maximálna povolená veľkosť je 10 MB.'
+    }
+    return null
+  }
+
+  function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null
+    event.target.value = ''
+    if (!file) return
+
+    const err = validateFile(file)
+    if (err) {
+      setSelectedFile(null)
+      setValidationError(err)
+      return
+    }
+
+    setValidationError(null)
+    setSelectedFile(file)
+  }
+
+  async function handleSave() {
+    setValidationError(null)
+    if (!docType) {
+      setValidationError('Vyberte typ dokumentu.')
+      return
+    }
+    if (!selectedFile) {
+      setValidationError('Vyberte súbor na nahratie.')
+      return
+    }
+
+    const fileErr = validateFile(selectedFile)
+    if (fileErr) {
+      setValidationError(fileErr)
+      return
+    }
+
+    try {
+      await addDocument.mutateAsync({
+        applicationId,
+        type: docType,
+        file: selectedFile,
+      })
+      onSuccess()
+    } catch (error) {
+      setValidationError(problemMessage(error as Error))
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(_, data) => {
+        if (!data.open && !addDocument.isPending) onClose()
+      }}
+    >
+      <DialogSurface style={{ maxWidth: '480px', width: '90vw' }}>
+        <DialogBody>
+          <DialogTitle>Nahrať nový dokument</DialogTitle>
+          <DialogContent style={{ display: 'grid', gap: '16px', paddingTop: '12px' }}>
+            {validationError && (
+              <MessageBar intent="error">
+                <MessageBarBody>{validationError}</MessageBarBody>
+              </MessageBar>
+            )}
+
+            <div style={{ display: 'grid', gap: '6px' }}>
+              <label
+                htmlFor="upload-doc-type"
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  color: '#64748B',
+                  letterSpacing: '0.04em',
+                }}
+              >
+                TYP DOKUMENTU *
+              </label>
+              <select
+                id="upload-doc-type"
+                value={docType}
+                onChange={(e) => setDocType(e.target.value)}
+                disabled={addDocument.isPending}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '6px',
+                  backgroundColor: '#F1F5F9',
+                  border: '1px solid #E2E8F0',
+                  fontSize: '14px',
+                  color: docType ? '#0F172A' : '#334155',
+                  width: '100%',
+                  boxSizing: 'border-box',
+                }}
+              >
+                <option value="">Vyberte typ dokumentu</option>
+                <option value="životopis">Životopis (CV)</option>
+                <option value="motivačný_list">Motivačný list</option>
+                <option value="portfólio">Portfólio</option>
+                <option value="iné">Iný dokument</option>
+              </select>
+            </div>
+
+            <div style={{ display: 'grid', gap: '6px' }}>
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  color: '#64748B',
+                  letterSpacing: '0.04em',
+                }}
+              >
+                SÚBOR *
+              </span>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                onChange={handleFileChange}
+                style={{ display: 'none' }}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={addDocument.isPending}
+                style={{
+                  border: '1px dashed #CBD5E1',
+                  borderRadius: '8px',
+                  backgroundColor: '#F8FAFC',
+                  padding: '24px 16px',
+                  textAlign: 'center',
+                  display: 'grid',
+                  gap: '4px',
+                  cursor: 'pointer',
+                  width: '100%',
+                }}
+              >
+                <span style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>
+                  {selectedFile ? selectedFile.name : 'Kliknite pre výber súboru'}
+                </span>
+                <span style={{ fontSize: '12px', color: '#64748B' }}>
+                  {selectedFile
+                    ? formatBytes(selectedFile.size)
+                    : 'PDF, DOC, DOCX, JPG, PNG · max. 10 MB'}
+                </span>
+              </button>
+            </div>
+          </DialogContent>
+          <DialogActions>
+            <Button
+              appearance="secondary"
+              style={{ padding: '4px 11px' }}
+              onClick={onClose}
+              disabled={addDocument.isPending}
+            >
+              Zrušiť
+            </Button>
+            <Button
+              className={styles.primaryButton}
+              style={{ padding: '4px 11px' }}
+              onClick={() => void handleSave()}
+              disabled={addDocument.isPending}
+            >
+              {addDocument.isPending ? 'Nahráva sa…' : 'Uložiť dokument'}
             </Button>
           </DialogActions>
         </DialogBody>

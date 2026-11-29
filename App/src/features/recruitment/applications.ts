@@ -258,6 +258,38 @@ export function useDeleteApplicationDocument() {
   )
 }
 
+/** `POST /api/v1/recruitment/applications/{applicationId}/documents`: attach a document to a candidate. */
+export function useAddApplicationDocument() {
+  const auth = useStaffAuth()
+
+  return useCommand(
+    async (
+      {
+        applicationId,
+        type,
+        file,
+      }: { applicationId: string; type: string; file: File },
+      idempotencyKey,
+    ) => {
+      const accessToken = await getAccessToken(auth)
+      const formData = new FormData()
+      formData.append('type', type)
+      formData.append('file', file)
+      return request<void>(
+        `/api/v1/recruitment/applications/${encodeURIComponent(applicationId)}/documents`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: formData,
+          idempotencyKey,
+        },
+      )
+    },
+  )
+}
+
 /** The body of `POST /job-posts/{id}/applications/search`; the API checks the same limits (1 to 100 a page). */
 export interface ApplicationFilter {
   offset: number
