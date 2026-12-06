@@ -304,6 +304,8 @@ export function StaffCandidateDetailPage() {
   const [activeTab, setActiveTab] = useState<'info' | 'documents' | 'evaluations'>('info')
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isUploadOpen, setIsUploadOpen] = useState(false)
+  const [isAdvanceOpen, setIsAdvanceOpen] = useState(false)
+  const [isRejectOpen, setIsRejectOpen] = useState(false)
 
   const back = (
     <Link className={styles.back} to={`/staff/jobs/${jobPostId}`}>
@@ -370,6 +372,67 @@ export function StaffCandidateDetailPage() {
         <Tab value="documents">Dokumenty</Tab>
         <Tab value="evaluations">Hodnotenia</Tab>
       </TabList>
+
+      {canEdit && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '8px',
+            marginBottom: '20px',
+          }}
+        >
+          <Button
+            appearance="secondary"
+            size="small"
+            style={{ padding: '5px 12px', borderRadius: '6px' }}
+          >
+            História stavu
+          </Button>
+          {application.status === 'nová žiadosť' && (
+            <>
+              <Button
+                appearance="primary"
+                size="small"
+                style={{
+                  backgroundColor: '#C2410C',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  fontWeight: 600,
+                  padding: '5px 12px',
+                  borderRadius: '6px',
+                }}
+                onClick={() => setIsAdvanceOpen(true)}
+              >
+                Posunúť ďalej
+              </Button>
+              <Button
+                appearance="secondary"
+                size="small"
+                style={{
+                  backgroundColor: '#FEE2E2',
+                  color: '#B91C1C',
+                  border: 'none',
+                  fontWeight: 600,
+                  padding: '5px 12px',
+                  borderRadius: '6px',
+                }}
+                onClick={() => setIsRejectOpen(true)}
+              >
+                Odmietnuť
+              </Button>
+            </>
+          )}
+          <Button
+            appearance="secondary"
+            size="small"
+            style={{ padding: '5px 12px', borderRadius: '6px' }}
+          >
+            Pohovory
+          </Button>
+        </div>
+      )}
 
       {activeTab === 'info' && (
         <div className={styles.card}>
@@ -512,6 +575,139 @@ export function StaffCandidateDetailPage() {
           }}
           styles={styles}
         />
+      )}
+
+      {canEdit && isAdvanceOpen && (
+        <Dialog
+          open={isAdvanceOpen}
+          onOpenChange={(_, data) => {
+            if (!data.open) setIsAdvanceOpen(false)
+          }}
+        >
+          <DialogSurface style={{ maxWidth: '460px', width: '90vw', padding: 0, overflow: 'hidden' }}>
+            <DialogBody style={{ gap: 0 }}>
+              <DialogTitle
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderBottom: '1px solid #E2E8F0',
+                  padding: '18px 24px',
+                }}
+              >
+                Posunúť kandidáta
+              </DialogTitle>
+              <DialogContent style={{ display: 'grid', gap: '12px', padding: '20px 24px' }}>
+                <div style={{ display: 'grid', gap: '4px' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>
+                    Aktuálny stav
+                  </span>
+                  <span style={{ fontSize: '14px', color: '#475569' }}>
+                    Nová žiadosť
+                  </span>
+                </div>
+                <div style={{ display: 'grid', gap: '4px' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>
+                    Nasledujúci stav
+                  </span>
+                  <span style={{ fontSize: '15px', fontWeight: 700, color: '#0F172A' }}>
+                    Predvýber
+                  </span>
+                </div>
+              </DialogContent>
+              <DialogActions
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderTop: '1px solid #E2E8F0',
+                  padding: '14px 24px',
+                }}
+              >
+                <Button
+                  appearance="secondary"
+                  size="small"
+                  style={{ padding: '2px 12px' }}
+                  onClick={() => setIsAdvanceOpen(false)}
+                >
+                  Zrušiť
+                </Button>
+                <Button
+                  appearance="primary"
+                  size="small"
+                  style={{
+                    backgroundColor: '#C2410C',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    fontWeight: 600,
+                    padding: '2px 12px',
+                  }}
+                  onClick={() => setIsAdvanceOpen(false)}
+                >
+                  Potvrdiť posun
+                </Button>
+              </DialogActions>
+            </DialogBody>
+          </DialogSurface>
+        </Dialog>
+      )}
+
+      {canEdit && isRejectOpen && (
+        <Dialog
+          open={isRejectOpen}
+          onOpenChange={(_, data) => {
+            if (!data.open) setIsRejectOpen(false)
+          }}
+        >
+          <DialogSurface style={{ maxWidth: '480px', width: '90vw', padding: 0, overflow: 'hidden' }}>
+            <DialogBody style={{ gap: 0 }}>
+              <DialogTitle
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderBottom: '1px solid #E2E8F0',
+                  padding: '18px 24px',
+                }}
+              >
+                Odmietnuť kandidáta?
+              </DialogTitle>
+              <DialogContent style={{ display: 'grid', gap: '12px', padding: '20px 24px' }}>
+                <p style={{ margin: 0, fontSize: '13px', color: '#64748B', lineHeight: 1.5 }}>
+                  Kandidát sa vyradí z aktívneho náboru na túto pozíciu. Jeho profil a
+                  história zostanú dostupné v sekcii Uzavretí.
+                </p>
+                <div style={{ fontSize: '14px', color: '#0F172A' }}>
+                  Nová žiadosť
+                </div>
+              </DialogContent>
+              <DialogActions
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderTop: '1px solid #E2E8F0',
+                  padding: '14px 24px',
+                }}
+              >
+                <Button
+                  appearance="secondary"
+                  size="small"
+                  style={{ padding: '2px 12px' }}
+                  onClick={() => setIsRejectOpen(false)}
+                >
+                  Zrušiť
+                </Button>
+                <Button
+                  appearance="secondary"
+                  size="small"
+                  style={{
+                    backgroundColor: '#FEE2E2',
+                    color: '#B91C1C',
+                    border: 'none',
+                    fontWeight: 600,
+                    padding: '2px 12px',
+                  }}
+                  onClick={() => setIsRejectOpen(false)}
+                >
+                  Potvrdiť odmietnutie
+                </Button>
+              </DialogActions>
+            </DialogBody>
+          </DialogSurface>
+        </Dialog>
       )}
     </div>
   )
