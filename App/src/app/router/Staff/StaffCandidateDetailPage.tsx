@@ -16,7 +16,12 @@ import {
   TabList,
   tokens,
 } from '@fluentui/react-components'
-import { ChevronLeftRegular } from '@fluentui/react-icons'
+import {
+  ArrowDownloadRegular,
+  ChevronLeftRegular,
+  DeleteRegular,
+  EyeRegular,
+} from '@fluentui/react-icons'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { renderAsync } from 'docx-preview'
@@ -165,29 +170,34 @@ const useStyles = makeStyles({
   // Documents table styling
   table: {
     width: '100%',
-    borderCollapse: 'collapse',
+    borderCollapse: 'separate',
+    borderSpacing: '0 8px',
   },
   th: {
     textAlign: 'left',
-    padding: '10px 14px',
+    padding: '8px 14px',
     color: tokens.colorNeutralForeground3,
     fontSize: '11px',
     fontWeight: 700,
     letterSpacing: '0.05em',
     textTransform: 'uppercase',
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
   },
   tr: {
-    borderBottom: `1px solid ${tokens.colorNeutralStroke3}`,
-    ':last-child': {
-      borderBottom: 'none',
-    },
+    backgroundColor: '#F8FAFC',
   },
   td: {
     padding: '14px',
     fontSize: '13px',
     color: tokens.colorNeutralForeground1,
     verticalAlign: 'middle',
+    ':first-child': {
+      borderTopLeftRadius: '8px',
+      borderBottomLeftRadius: '8px',
+    },
+    ':last-child': {
+      borderTopRightRadius: '8px',
+      borderBottomRightRadius: '8px',
+    },
   },
   docName: {
     fontWeight: 600,
@@ -204,19 +214,21 @@ const useStyles = makeStyles({
     flexWrap: 'wrap',
   },
   actionBtn: {
-    padding: '4px 10px',
-    fontSize: '12px',
-    fontWeight: 600,
-    borderRadius: '4px',
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    backgroundColor: tokens.colorNeutralBackground1,
-    color: tokens.colorNeutralForeground1,
+    width: '36px',
+    height: '32px',
+    padding: 0,
+    fontSize: '16px',
+    borderRadius: '6px',
+    border: '1px solid #E2E8F0',
+    backgroundColor: '#FFFFFF',
+    color: '#334155',
     cursor: 'pointer',
     textDecoration: 'none',
     display: 'inline-flex',
     alignItems: 'center',
+    justifyContent: 'center',
     ':hover': {
-      backgroundColor: tokens.colorNeutralBackground3,
+      backgroundColor: '#F1F5F9',
     },
   },
   // Dialog popup styling
@@ -447,7 +459,7 @@ export function StaffCandidateDetailPage() {
                 <tr>
                   <th className={styles.th}>Názov súboru</th>
                   <th className={styles.th}>Typ</th>
-                  <th className={styles.th}>Nahral / Dátum</th>
+                  <th className={styles.th}>Dátum nahratia</th>
                   <th className={styles.th}>Akcie</th>
                 </tr>
               </thead>
@@ -457,7 +469,6 @@ export function StaffCandidateDetailPage() {
                     key={doc.id}
                     applicationId={application.id}
                     doc={doc}
-                    uploader={application.isManual ? 'Recruiter' : 'Uchádzač'}
                     styles={styles}
                     canEdit={canEdit}
                     onDeleted={() => void refetch()}
@@ -509,14 +520,12 @@ export function StaffCandidateDetailPage() {
 function DocumentRow({
   applicationId,
   doc,
-  uploader,
   styles,
   canEdit,
   onDeleted,
 }: {
   applicationId: string
   doc: { id: string; type: string; fileId: string; createdAt: string }
-  uploader: string
   styles: ReturnType<typeof useStyles>
   canEdit: boolean
   onDeleted: () => void
@@ -526,7 +535,6 @@ function DocumentRow({
   const [viewing, setViewing] = useState(false)
   const [docxBlob, setDocxBlob] = useState<Blob | null>(null)
   const [isDocxOpen, setIsDocxOpen] = useState(false)
-  const [isEditOpen, setIsEditOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
@@ -584,9 +592,7 @@ function DocumentRow({
           )}
         </td>
         <td className={styles.td}>{docTypeLabels[doc.type] ?? doc.type}</td>
-        <td className={styles.td}>
-          {uploader} · {formatDate(doc.createdAt)}
-        </td>
+        <td className={styles.td}>{formatDate(doc.createdAt)}</td>
         <td className={styles.td}>
           <div className={styles.docActions}>
             {fileInfo?.url && (
@@ -596,23 +602,32 @@ function DocumentRow({
                   className={styles.actionBtn}
                   onClick={() => void handleView()}
                   disabled={viewing}
+                  aria-label="Zobraziť dokument"
+                  title="Zobraziť"
                 >
-                  {viewing ? <Spinner size="extra-tiny" /> : 'Zobraziť'}
+                  {viewing ? <Spinner size="extra-tiny" /> : <EyeRegular />}
                 </button>
                 <a
                   className={styles.actionBtn}
                   href={fileInfo.url}
                   download={fileInfo.fileName}
+                  aria-label="Stiahnuť dokument"
+                  title="Stiahnuť"
                 >
-                  Stiahnuť
+                  <ArrowDownloadRegular />
                 </a>
                 {canEdit && (
                   <button
                     type="button"
                     className={styles.actionBtn}
-                    onClick={() => setIsEditOpen(true)}
+                    onClick={() => {
+                      setDeleteError(null)
+                      setIsDeleteOpen(true)
+                    }}
+                    aria-label="Odstrániť dokument"
+                    title="Odstrániť"
                   >
-                    Upraviť
+                    <DeleteRegular />
                   </button>
                 )}
               </>
@@ -626,9 +641,14 @@ function DocumentRow({
                   <button
                     type="button"
                     className={styles.actionBtn}
-                    onClick={() => setIsEditOpen(true)}
+                    onClick={() => {
+                      setDeleteError(null)
+                      setIsDeleteOpen(true)
+                    }}
+                    aria-label="Odstrániť dokument"
+                    title="Odstrániť"
                   >
-                    Upraviť
+                    <DeleteRegular />
                   </button>
                 )}
               </>
@@ -646,123 +666,6 @@ function DocumentRow({
           downloadUrl={fileInfo?.url}
           styles={styles}
         />
-      )}
-
-      {canEdit && isEditOpen && (
-        <Dialog
-          open={isEditOpen}
-          onOpenChange={(_, data) => {
-            if (!data.open) setIsEditOpen(false)
-          }}
-        >
-          <DialogSurface style={{ maxWidth: '480px', width: '90vw' }}>
-            <DialogBody>
-              <DialogTitle>Upraviť dokument</DialogTitle>
-              <DialogContent style={{ display: 'grid', gap: '16px', paddingTop: '12px' }}>
-                <div style={{ fontWeight: 700, fontSize: '14px', color: '#0F172A' }}>
-                  {displayFileName}
-                </div>
-
-                <div style={{ display: 'grid', gap: '6px' }}>
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      color: '#64748B',
-                      letterSpacing: '0.04em',
-                    }}
-                  >
-                    TYP DOKUMENTU
-                  </span>
-                  <div
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: '6px',
-                      backgroundColor: '#F1F5F9',
-                      border: '1px solid #E2E8F0',
-                      fontSize: '14px',
-                      color: '#334155',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <span>{docTypeLabels[doc.type] ?? doc.type}</span>
-                    <span style={{ fontSize: '10px', color: '#64748B' }}>▾</span>
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gap: '6px' }}>
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      color: '#64748B',
-                      letterSpacing: '0.04em',
-                    }}
-                  >
-                    SÚBOR *
-                  </span>
-                  <div
-                    style={{
-                      border: '1px dashed #CBD5E1',
-                      borderRadius: '8px',
-                      backgroundColor: '#F8FAFC',
-                      padding: '24px 16px',
-                      textAlign: 'center',
-                      display: 'grid',
-                      gap: '4px',
-                    }}
-                  >
-                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>
-                      Kliknite pre výber súboru
-                    </span>
-                    <span style={{ fontSize: '12px', color: '#64748B' }}>
-                      PDF, DOC, DOCX, JPG, PNG · max. 10 MB
-                    </span>
-                  </div>
-                </div>
-
-                <div>
-                  <Button
-                    appearance="secondary"
-                    style={{
-                      backgroundColor: '#FEE2E2',
-                      color: '#B91C1C',
-                      border: 'none',
-                      fontWeight: 600,
-                      borderRadius: '6px',
-                      padding: '10px 18px',
-                    }}
-                    onClick={() => {
-                      setIsEditOpen(false)
-                      setDeleteError(null)
-                      setIsDeleteOpen(true)
-                    }}
-                  >
-                    Odstrániť dokument
-                  </Button>
-                </div>
-              </DialogContent>
-              <DialogActions>
-                <Button
-                  appearance="secondary"
-                  style={{ padding: '4px 11px' }}
-                  onClick={() => setIsEditOpen(false)}
-                >
-                  Zrušiť
-                </Button>
-                <Button
-                  className={styles.primaryButton}
-                  style={{ padding: '4px 11px' }}
-                  onClick={() => setIsEditOpen(false)}
-                >
-                  Uložiť zmeny
-                </Button>
-              </DialogActions>
-            </DialogBody>
-          </DialogSurface>
-        </Dialog>
       )}
 
       {canEdit && isDeleteOpen && (
