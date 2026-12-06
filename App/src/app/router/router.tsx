@@ -73,13 +73,6 @@ export const router = createBrowserRouter([
           })),
       },
       {
-        path: 'jobs/:jobPostId/upravit',
-        lazy: () =>
-          import('./Staff/StaffJobPostEditPage.tsx').then((m) => ({
-            Component: m.StaffJobPostEditPage,
-          })),
-      },
-      {
         path: 'jobs/:jobPostId/kandidat',
         lazy: () =>
           import('./Staff/StaffManualCandidatePage.tsx').then((m) => ({

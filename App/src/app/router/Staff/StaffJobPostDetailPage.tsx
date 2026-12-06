@@ -1,5 +1,11 @@
 import {
   Button,
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTitle,
   makeStyles,
   MessageBar,
   MessageBarBody,
@@ -9,7 +15,9 @@ import {
   ChevronLeftRegular,
   EditRegular,
 } from '@fluentui/react-icons'
-import type { ReactNode } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useState, type ReactNode } from 'react'
+import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
   applicationStatusLabels,
@@ -18,6 +26,13 @@ import {
   type ApplicationListItem,
   type ApplicationStatus,
 } from '../../../features/recruitment/applications.ts'
+import { JobPostFormFields } from '../../../features/recruitment/jobPostForm/JobPostFormFields.tsx'
+import {
+  staffJobPostFormSchema,
+  useHiringManagers,
+  useRecruiters,
+  type StaffJobPostForm,
+} from '../../../features/recruitment/jobPosts.ts'
 import {
   FilterChecks,
   FilterChoice,
@@ -33,7 +48,10 @@ import {
 } from '../../../features/recruitment/jobPostList/useJobPostListParams.ts'
 import {
   canManageJobPost,
+  useCloseManagedJobPost,
   useManagedJobPost,
+  useReopenManagedJobPost,
+  useUpdateManagedJobPost,
   type ManagedJobPost,
 } from '../../../features/recruitment/managedJobPosts.ts'
 import {
@@ -45,6 +63,10 @@ import {
   formatEuros,
   paymentFrequencyLabels,
 } from '../../../features/recruitment/vocabulary.ts'
+import {
+  problemFieldErrors,
+  problemMessage,
+} from '../../../shared/api/problem.ts'
 import { useCurrentStaff } from '../../../shared/auth/useCurrentStaff.ts'
 
 const useStyles = makeStyles({
@@ -263,8 +285,9 @@ export function StaffJobPostDetailPage() {
   const styles = useStyles()
   const navigate = useNavigate()
   const { jobPostId = '' } = useParams()
-  const { data: post, error, isPending } = useManagedJobPost(jobPostId)
+  const { data: post, error, isPending, refetch } = useManagedJobPost(jobPostId)
   const { data: me } = useCurrentStaff()
+  const [isEditOpen, setIsEditOpen] = useState(false)
 
   const back = (
     <Link className={styles.back} to="/staff/jobs">
@@ -313,7 +336,7 @@ export function StaffJobPostDetailPage() {
             {canManageJobPost(me, post) && (
               <Button
                 icon={<EditRegular />}
-                onClick={() => void navigate(`/staff/jobs/${post.id}/upravit`)}
+                onClick={() => setIsEditOpen(true)}
               >
                 Upraviť
               </Button>
@@ -345,6 +368,18 @@ export function StaffJobPostDetailPage() {
           onCreate={() => void navigate(`/staff/jobs/${post.id}/kandidat`)}
         />
       </section>
+      {isEditOpen && (
+        <EditJobPostDialog
+          key={post.id}
+          post={post}
+          open={isEditOpen}
+          onClose={() => setIsEditOpen(false)}
+          onSuccess={() => {
+            setIsEditOpen(false)
+            void refetch()
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -543,5 +578,220 @@ function Applicants({
         />
       )}
     </div>
+  )
+}
+
+const editFormFields = [
+  'title',
+  'location',
+  'department',
+  'description',
+  'employmentType',
+  'salary',
+  'paymentType',
+  'openPositions',
+  'recruiterId',
+  'hiringManagerId',
+] as const satisfies readonly (keyof StaffJobPostForm)[]
+
+function getEditFormValues(post: ManagedJobPost): StaffJobPostForm {
+  return {
+    title: post.title,
+    location: post.location,
+    department: post.department,
+    description: post.description,
+    openPositions: post.openPositions,
+    salary: post.salary,
+    paymentType: post.paymentType,
+    employmentType: post.employmentType,
+    recruiterId: post.recruiterId,
+    hiringManagerId: post.hiringManagerId,
+  }
+}
+
+function EditJobPostDialog({
+  post,
+  open,
+  onClose,
+  onSuccess,
+}: {
+  post: ManagedJobPost
+  open: boolean
+  onClose: () => void
+  onSuccess: () => void
+}) {
+  const { data: me } = useCurrentStaff()
+  const recruiters = useRecruiters(me)
+  const isAdmin = me?.roles.includes('Admin') ?? false
+  const hiringManagers = useHiringManagers(isAdmin)
+  const update = useUpdateManagedJobPost()
+  const close = useCloseManagedJobPost()
+  const reopen = useReopenManagedJobPost()
+  const [failure, setFailure] = useState<string | null>(null)
+
+  const canManage = canManageJobPost(me, post)
+  const editable = canManage && post.status !== 'closed'
+  const busy = update.isPending || close.isPending || reopen.isPending
+
+  const form = useForm<StaffJobPostForm>({
+    resolver: zodResolver(staffJobPostFormSchema),
+    defaultValues: getEditFormValues(post),
+  })
+  const { handleSubmit, setError } = form
+
+  const onFailure = (commandError: Error) =>
+    setFailure(problemMessage(commandError))
+
+  function submit(values: StaffJobPostForm, publish: boolean) {
+    setFailure(null)
+    update.mutate(
+      {
+        ...values,
+        hiringManagerId: isAdmin ? values.hiringManagerId : undefined,
+        id: post.id,
+        status: publish || post.status !== 'draft' ? 'published' : 'draft',
+        version: post.version,
+      },
+      {
+        onSuccess,
+        onError: (submitError) => {
+          const fields = problemFieldErrors(submitError)
+          for (const name of editFormFields) {
+            if (fields[name]) setError(name, { message: fields[name] })
+          }
+          onFailure(submitError)
+        },
+      },
+    )
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(_, data) => {
+        if (!data.open && !busy) onClose()
+      }}
+    >
+      <DialogSurface style={{ maxWidth: '720px', width: '92vw' }}>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            const submitter = (event.nativeEvent as SubmitEvent).submitter
+            const publish = submitter?.getAttribute('name') === 'publish'
+            void handleSubmit((values) => submit(values, publish))(event)
+          }}
+        >
+          <DialogBody>
+            <DialogTitle>Upraviť pracovnú pozíciu</DialogTitle>
+            <DialogContent
+              style={{
+                display: 'grid',
+                gap: '16px',
+                paddingTop: '12px',
+                maxHeight: '70vh',
+                overflowY: 'auto',
+              }}
+            >
+              {post.status === 'closed' && canManage && (
+                <MessageBar intent="info">
+                  <MessageBarBody>
+                    Pozícia je uzavretá; ak ju chcete upraviť, najprv ju znovu otvorte.
+                  </MessageBarBody>
+                </MessageBar>
+              )}
+              {failure && (
+                <MessageBar intent="error">
+                  <MessageBarBody>{failure}</MessageBarBody>
+                </MessageBar>
+              )}
+              <JobPostFormFields
+                form={form}
+                recruiters={recruiters}
+                hiringManagers={hiringManagers}
+                showHiringManager={isAdmin}
+                disabled={!editable}
+                current={post}
+              />
+            </DialogContent>
+            <DialogActions>
+              {editable && post.status === 'published' && (
+                <Button
+                  type="button"
+                  appearance="secondary"
+                  style={{
+                    backgroundColor: '#FEE2E2',
+                    color: '#B91C1C',
+                    border: 'none',
+                    fontWeight: 600,
+                    marginRight: 'auto',
+                  }}
+                  disabled={busy}
+                  onClick={() => {
+                    setFailure(null)
+                    close.mutate(
+                      { jobPostId: post.id, version: post.version },
+                      { onSuccess, onError: onFailure },
+                    )
+                  }}
+                >
+                  Uzatvoriť pozíciu
+                </Button>
+              )}
+              {canManage && post.status === 'closed' && (
+                <Button
+                  type="button"
+                  appearance="secondary"
+                  style={{ marginRight: 'auto' }}
+                  disabled={busy}
+                  onClick={() => {
+                    setFailure(null)
+                    reopen.mutate(
+                      { jobPostId: post.id, version: post.version },
+                      { onSuccess, onError: onFailure },
+                    )
+                  }}
+                >
+                  Znovu otvoriť
+                </Button>
+              )}
+              <Button
+                type="button"
+                appearance="secondary"
+                disabled={busy}
+                onClick={onClose}
+              >
+                Zrušiť
+              </Button>
+              {editable && (
+                <Button
+                  type="submit"
+                  name="save"
+                  appearance="primary"
+                  style={{
+                    backgroundColor: '#C2410C',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    fontWeight: 600,
+                  }}
+                  disabled={busy}
+                >
+                  {update.isPending ? 'Ukladá sa…' : 'Uložiť zmeny'}
+                </Button>
+              )}
+              {editable && post.status === 'draft' && (
+                <Button
+                  type="submit"
+                  name="publish"
+                  appearance="secondary"
+                  disabled={busy}
+                >
+                  Zverejniť
+                </Button>
+              )}
+            </DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
   )
 }
