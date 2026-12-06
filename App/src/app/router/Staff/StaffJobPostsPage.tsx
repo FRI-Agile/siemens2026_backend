@@ -1,6 +1,29 @@
-import { Button, makeStyles } from '@fluentui/react-components'
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTitle,
+  makeStyles,
+  MessageBar,
+  MessageBarBody,
+} from '@fluentui/react-components'
 import { AddRegular, ChevronRightRegular } from '@fluentui/react-icons'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
+import { JobPostFormFields } from '../../../features/recruitment/jobPostForm/JobPostFormFields.tsx'
+import {
+  staffJobPostFormSchema,
+  useCreateJobPost,
+  useHiringManagers,
+  useRecruiters,
+  type CreateJobPostBody,
+  type StaffJobPostForm,
+} from '../../../features/recruitment/jobPosts.ts'
 import {
   FilterChecks,
   FilterChoice,
@@ -21,6 +44,10 @@ import {
 } from '../../../features/recruitment/managedJobPosts.ts'
 import { JobPostStatusBadge } from '../../../features/recruitment/StatusBadge.tsx'
 import { ApiError } from '../../../shared/api/http.ts'
+import {
+  problemFieldErrors,
+  problemMessage,
+} from '../../../shared/api/problem.ts'
 import { useCurrentStaff } from '../../../shared/auth/useCurrentStaff.ts'
 
 const useStyles = makeStyles({
@@ -130,7 +157,7 @@ export function StaffJobPostsPage() {
   const styles = useStyles()
   const list = useJobPostListParams()
   const statuses = listParam(list.params, 'stav', managedJobPostStatuses)
-  const { data, error, isPending, isPlaceholderData } = useManagedJobPosts({
+  const { data, error, isPending, isPlaceholderData, refetch } = useManagedJobPosts({
     offset: (list.page - 1) * PAGE_SIZE,
     limit: PAGE_SIZE,
     search: list.search || undefined,
@@ -139,6 +166,7 @@ export function StaffJobPostsPage() {
     sort: list.sort,
   })
   const { data: me } = useCurrentStaff()
+  const [isCreateOpen, setIsCreateOpen] = useState(false)
   const canManage =
     me?.roles.some((role) => ['HiringManager', 'Admin'].includes(role)) ?? false
 
@@ -168,10 +196,9 @@ export function StaffJobPostsPage() {
       <div className={styles.card}>
         {canManage && (
           <Button
-            as="a"
-            href="/staff/jobs/new"
             className={styles.newButton}
             icon={<AddRegular />}
+            onClick={() => setIsCreateOpen(true)}
           >
             Nová pracovná pozícia
           </Button>
@@ -240,6 +267,178 @@ export function StaffJobPostsPage() {
           />
         )}
       </div>
+
+      {canManage && isCreateOpen && (
+        <CreateJobPostDialog
+          open={isCreateOpen}
+          onClose={() => setIsCreateOpen(false)}
+          onSuccess={() => {
+            setIsCreateOpen(false)
+            void refetch()
+          }}
+        />
+      )}
     </main>
+  )
+}
+
+const createFormFields = [
+  'title',
+  'location',
+  'department',
+  'description',
+  'employmentType',
+  'salary',
+  'paymentType',
+  'openPositions',
+  'recruiterId',
+  'hiringManagerId',
+] as const satisfies readonly (keyof StaffJobPostForm)[]
+
+const hiringManagerRequired = 'Vyberte prijímajúceho manažéra.'
+const creatorRoles = ['HiringManager', 'Admin']
+
+function CreateJobPostDialog({
+  open,
+  onClose,
+  onSuccess,
+}: {
+  open: boolean
+  onClose: () => void
+  onSuccess: () => void
+}) {
+  const createJobPost = useCreateJobPost()
+  const { data: me } = useCurrentStaff()
+  const recruiters = useRecruiters(me)
+  const isAdmin = me?.roles.includes('Admin') ?? false
+  const hiringManagers = useHiringManagers(isAdmin)
+  const [failure, setFailure] = useState<string | null>(null)
+
+  const canCreate =
+    me?.roles.some((role) => creatorRoles.includes(role)) ?? false
+  const busy = createJobPost.isPending || !canCreate
+
+  const form = useForm<StaffJobPostForm>({
+    resolver: zodResolver(staffJobPostFormSchema),
+    defaultValues: {
+      title: '',
+      location: '',
+      department: '',
+      description: '',
+    },
+  })
+  const { handleSubmit, setError } = form
+
+  function submit(
+    values: StaffJobPostForm,
+    status: CreateJobPostBody['status'],
+  ) {
+    setFailure(null)
+    if (isAdmin && !values.hiringManagerId) {
+      setError('hiringManagerId', { message: hiringManagerRequired })
+      return
+    }
+    createJobPost.mutate(
+      {
+        ...values,
+        hiringManagerId: isAdmin ? values.hiringManagerId : undefined,
+        status,
+      },
+      {
+        onSuccess,
+        onError: (error) => {
+          const fields = problemFieldErrors(error)
+          for (const name of createFormFields) {
+            if (fields[name]) setError(name, { message: fields[name] })
+          }
+          setFailure(problemMessage(error))
+        },
+      },
+    )
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(_, data) => {
+        if (!data.open && !createJobPost.isPending) onClose()
+      }}
+    >
+      <DialogSurface style={{ maxWidth: '720px', width: '92vw' }}>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            const submitter = (event.nativeEvent as SubmitEvent).submitter
+            const status =
+              submitter?.getAttribute('name') === 'draft' ? 'draft' : 'published'
+            void handleSubmit((values) => submit(values, status))(event)
+          }}
+        >
+          <DialogBody>
+            <DialogTitle>Nová pracovná pozícia</DialogTitle>
+            <DialogContent
+              style={{
+                display: 'grid',
+                gap: '16px',
+                paddingTop: '12px',
+                maxHeight: '70vh',
+                overflowY: 'auto',
+              }}
+            >
+              {me && !canCreate && (
+                <MessageBar intent="warning">
+                  <MessageBarBody>
+                    Pracovnú pozíciu môže vytvoriť iba HiringManager alebo Admin.
+                  </MessageBarBody>
+                </MessageBar>
+              )}
+              {failure && (
+                <MessageBar intent="error">
+                  <MessageBarBody>{failure}</MessageBarBody>
+                </MessageBar>
+              )}
+              <JobPostFormFields
+                form={form}
+                recruiters={recruiters}
+                hiringManagers={hiringManagers}
+                showHiringManager={isAdmin}
+              />
+            </DialogContent>
+            <DialogActions>
+              <Button
+                type="button"
+                appearance="secondary"
+                disabled={createJobPost.isPending}
+                onClick={onClose}
+              >
+                Zrušiť
+              </Button>
+              <Button
+                type="submit"
+                name="draft"
+                appearance="secondary"
+                disabled={busy}
+              >
+                Uložiť koncept
+              </Button>
+              <Button
+                type="submit"
+                name="publish"
+                appearance="primary"
+                style={{
+                  backgroundColor: '#C2410C',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  fontWeight: 600,
+                }}
+                disabled={busy}
+              >
+                Zverejniť pozíciu
+              </Button>
+            </DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
   )
 }
