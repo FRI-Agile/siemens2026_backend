@@ -258,7 +258,18 @@ export function useDeleteApplicationDocument() {
   )
 }
 
-/** `POST /api/v1/recruitment/applications/{applicationId}/documents`: attach a document to a candidate. */
+interface UploadIntent {
+  fileId: string
+  uploadUrl: string
+  uploadHeaders: Record<string, string>
+}
+
+/**
+ * Attach a document to a candidate in 3 steps per docs/api/files/files.md:
+ * 1. Request presigned upload URL (`POST /api/v1/files/uploads`)
+ * 2. Upload raw bytes to storage (`PUT <uploadUrl>`)
+ * 3. Reference `fileId` on the application (`POST /api/v1/recruitment/applications/{applicationId}/documents`)
+ */
 export function useAddApplicationDocument() {
   const auth = useStaffAuth()
 
@@ -271,18 +282,41 @@ export function useAddApplicationDocument() {
       }: { applicationId: string; type: string; file: File },
       idempotencyKey,
     ) => {
+      const contentType = file.type || 'application/octet-stream'
+
+      const intent = await request<UploadIntent>('/api/v1/files/uploads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          purpose: 'application_document',
+          fileName: file.name,
+          contentType,
+          sizeBytes: file.size,
+        }),
+      })
+
+      const putResponse = await fetch(intent.uploadUrl, {
+        method: 'PUT',
+        headers: intent.uploadHeaders,
+        body: file,
+      })
+      if (!putResponse.ok) {
+        throw new Error(`Súbor ${file.name} sa nepodarilo nahrať do úložiska.`)
+      }
+
       const accessToken = await getAccessToken(auth)
-      const formData = new FormData()
-      formData.append('type', type)
-      formData.append('file', file)
       return request<void>(
         `/api/v1/recruitment/applications/${encodeURIComponent(applicationId)}/documents`,
         {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
           },
-          body: formData,
+          body: JSON.stringify({
+            type,
+            fileId: intent.fileId,
+          }),
           idempotencyKey,
         },
       )

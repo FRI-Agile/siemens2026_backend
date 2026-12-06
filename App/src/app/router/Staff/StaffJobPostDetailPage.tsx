@@ -465,10 +465,6 @@ function Applicants({
       header: 'Stav',
       render: (a) => <ApplicationStatusBadge status={a.status} />,
     },
-    {
-      header: 'Pracovná pozícia',
-      render: () => post.title,
-    },
   ]
 
   return (
