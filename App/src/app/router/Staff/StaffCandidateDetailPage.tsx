@@ -1240,6 +1240,7 @@ function UploadDocumentDialog({
           <DialogActions>
             <Button
               appearance="secondary"
+              size="small"
               style={{ padding: '4px 11px' }}
               onClick={onClose}
               disabled={addDocument.isPending}
@@ -1248,6 +1249,7 @@ function UploadDocumentDialog({
             </Button>
             <Button
               className={styles.primaryButton}
+              size="small"
               style={{ padding: '4px 11px' }}
               onClick={() => void handleSave()}
               disabled={addDocument.isPending}

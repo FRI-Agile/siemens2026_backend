@@ -364,7 +364,7 @@ function CreateJobPostDialog({
         if (!data.open && !createJobPost.isPending) onClose()
       }}
     >
-      <DialogSurface style={{ maxWidth: '720px', width: '92vw' }}>
+      <DialogSurface style={{ maxWidth: '720px', width: '92vw', padding: 0, overflow: 'hidden' }}>
         <form
           noValidate
           onSubmit={(event) => {
@@ -374,13 +374,21 @@ function CreateJobPostDialog({
             void handleSubmit((values) => submit(values, status))(event)
           }}
         >
-          <DialogBody>
-            <DialogTitle>Nová pracovná pozícia</DialogTitle>
+          <DialogBody style={{ gap: 0 }}>
+            <DialogTitle
+              style={{
+                backgroundColor: '#F8FAFC',
+                borderBottom: '1px solid #E2E8F0',
+                padding: '18px 24px',
+              }}
+            >
+              Nová pracovná pozícia
+            </DialogTitle>
             <DialogContent
               style={{
                 display: 'grid',
                 gap: '16px',
-                paddingTop: '12px',
+                padding: '20px 24px',
                 maxHeight: '70vh',
                 overflowY: 'auto',
               }}
@@ -404,7 +412,13 @@ function CreateJobPostDialog({
                 showHiringManager={isAdmin}
               />
             </DialogContent>
-            <DialogActions>
+            <DialogActions
+              style={{
+                backgroundColor: '#F8FAFC',
+                borderTop: '1px solid #E2E8F0',
+                padding: '14px 24px',
+              }}
+            >
               <Button
                 type="button"
                 appearance="secondary"

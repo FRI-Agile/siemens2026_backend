@@ -6,6 +6,8 @@ import {
   DialogContent,
   DialogSurface,
   DialogTitle,
+  Field,
+  Input,
   makeStyles,
   MessageBar,
   MessageBarBody,
@@ -21,6 +23,7 @@ import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
   applicationStatusLabels,
+  useCreateManualApplication,
   useJobPostApplications,
   visibleApplicationStatuses,
   type ApplicationListItem,
@@ -63,6 +66,7 @@ import {
   formatEuros,
   paymentFrequencyLabels,
 } from '../../../features/recruitment/vocabulary.ts'
+import { ApiError } from '../../../shared/api/http.ts'
 import {
   problemFieldErrors,
   problemMessage,
@@ -283,7 +287,6 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 export function StaffJobPostDetailPage() {
   const styles = useStyles()
-  const navigate = useNavigate()
   const { jobPostId = '' } = useParams()
   const { data: post, error, isPending, refetch } = useManagedJobPost(jobPostId)
   const { data: me } = useCurrentStaff()
@@ -363,10 +366,7 @@ export function StaffJobPostDetailPage() {
           </Fact>
           <Fact label="Počet otvorených miest">{post.openPositions}</Fact>
         </dl>
-        <Applicants
-          post={post}
-          onCreate={() => void navigate(`/staff/jobs/${post.id}/kandidat`)}
-        />
+        <Applicants post={post} />
       </section>
       {isEditOpen && (
         <EditJobPostDialog
@@ -399,16 +399,11 @@ function formatPhone(phone: string | null) {
  * oldest first, a page at a time. The search, filter and page are in the URL, like the job post list's. A hiring
  * manager never sees `nová žiadosť` on a post they only manage, so the filter does not offer it either.
  */
-function Applicants({
-  post,
-  onCreate,
-}: {
-  post: ManagedJobPost
-  onCreate: () => void
-}) {
+function Applicants({ post }: { post: ManagedJobPost }) {
   const styles = useStyles()
   const navigate = useNavigate()
   const { data: me } = useCurrentStaff()
+  const [isCreateOpen, setIsCreateOpen] = useState(false)
   const jobPostId = post.id
   const allowedStatuses = visibleApplicationStatuses(me, post)
   const statusOptions = allowedStatuses.map((status) => ({
@@ -438,7 +433,7 @@ function Applicants({
     ? rawStatuses
     : activeGroupStatuses.filter((s) => allowedStatuses.includes(s))
 
-  const { data, error, isPending, isPlaceholderData } = useJobPostApplications(
+  const { data, error, isPending, isPlaceholderData, refetch } = useJobPostApplications(
     jobPostId,
     {
       offset: (list.page - 1) * PAGE_SIZE,
@@ -516,7 +511,7 @@ function Applicants({
             <Button
               className={styles.newCandidateButton}
               size="large"
-              onClick={onCreate}
+              onClick={() => setIsCreateOpen(true)}
             >
               Nový kandidát
             </Button>
@@ -575,6 +570,17 @@ function Applicants({
           total={data.total}
           disabled={isPlaceholderData}
           onPage={list.setPage}
+        />
+      )}
+      {canCreateApplicant && isCreateOpen && (
+        <CreateCandidateDialog
+          post={post}
+          open={isCreateOpen}
+          onClose={() => setIsCreateOpen(false)}
+          onSuccess={() => {
+            setIsCreateOpen(false)
+            void refetch()
+          }}
         />
       )}
     </div>
@@ -672,7 +678,7 @@ function EditJobPostDialog({
         if (!data.open && !busy) onClose()
       }}
     >
-      <DialogSurface style={{ maxWidth: '720px', width: '92vw' }}>
+      <DialogSurface style={{ maxWidth: '720px', width: '92vw', padding: 0, overflow: 'hidden' }}>
         <form
           noValidate
           onSubmit={(event) => {
@@ -681,13 +687,21 @@ function EditJobPostDialog({
             void handleSubmit((values) => submit(values, publish))(event)
           }}
         >
-          <DialogBody>
-            <DialogTitle>Upraviť pracovnú pozíciu</DialogTitle>
+          <DialogBody style={{ gap: 0 }}>
+            <DialogTitle
+              style={{
+                backgroundColor: '#F8FAFC',
+                borderBottom: '1px solid #E2E8F0',
+                padding: '18px 24px',
+              }}
+            >
+              Upraviť pracovnú pozíciu
+            </DialogTitle>
             <DialogContent
               style={{
                 display: 'grid',
                 gap: '16px',
-                paddingTop: '12px',
+                padding: '20px 24px',
                 maxHeight: '70vh',
                 overflowY: 'auto',
               }}
@@ -713,17 +727,25 @@ function EditJobPostDialog({
                 current={post}
               />
             </DialogContent>
-            <DialogActions>
+            <DialogActions
+              style={{
+                backgroundColor: '#F8FAFC',
+                borderTop: '1px solid #E2E8F0',
+                padding: '14px 24px',
+              }}
+            >
               {editable && post.status === 'published' && (
                 <Button
                   type="button"
                   appearance="secondary"
+                  size="small"
                   style={{
                     backgroundColor: '#FEE2E2',
                     color: '#B91C1C',
                     border: 'none',
                     fontWeight: 600,
                     marginRight: 'auto',
+                    padding: '4px 12px',
                   }}
                   disabled={busy}
                   onClick={() => {
@@ -741,7 +763,8 @@ function EditJobPostDialog({
                 <Button
                   type="button"
                   appearance="secondary"
-                  style={{ marginRight: 'auto' }}
+                  size="small"
+                  style={{ marginRight: 'auto', padding: '4px 12px' }}
                   disabled={busy}
                   onClick={() => {
                     setFailure(null)
@@ -757,6 +780,8 @@ function EditJobPostDialog({
               <Button
                 type="button"
                 appearance="secondary"
+                size="small"
+                style={{ padding: '4px 12px' }}
                 disabled={busy}
                 onClick={onClose}
               >
@@ -767,11 +792,13 @@ function EditJobPostDialog({
                   type="submit"
                   name="save"
                   appearance="primary"
+                  size="small"
                   style={{
                     backgroundColor: '#C2410C',
                     color: '#FFFFFF',
                     border: 'none',
                     fontWeight: 600,
+                    padding: '4px 12px',
                   }}
                   disabled={busy}
                 >
@@ -783,11 +810,265 @@ function EditJobPostDialog({
                   type="submit"
                   name="publish"
                   appearance="secondary"
+                  size="small"
+                  style={{ padding: '4px 12px' }}
                   disabled={busy}
                 >
                   Zverejniť
                 </Button>
               )}
+            </DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
+  )
+}
+
+const candidateEmailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+const candidatePhonePattern = /^\+[1-9][0-9]{6,14}$/
+
+function CreateCandidateDialog({
+  post,
+  open,
+  onClose,
+  onSuccess,
+}: {
+  post: ManagedJobPost
+  open: boolean
+  onClose: () => void
+  onSuccess: () => void
+}) {
+  const createApplication = useCreateManualApplication()
+  const [values, setValues] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    phoneNumber: '',
+  })
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [submitError, setSubmitError] = useState<string | null>(null)
+
+  function validate() {
+    const nextErrors: Record<string, string> = {}
+    const firstName = values.firstName.trim()
+    const lastName = values.lastName.trim()
+    const email = values.email.trim()
+    const phone = values.phoneNumber.trim()
+
+    if (!firstName || firstName.length > 100)
+      nextErrors.firstName = 'Meno je povinné a musí mať najviac 100 znakov.'
+    if (!lastName || lastName.length > 100)
+      nextErrors.lastName = 'Priezvisko je povinné a musí mať najviac 100 znakov.'
+    if (!email || email.length > 254 || !candidateEmailPattern.test(email))
+      nextErrors.email = 'Zadajte platnú e-mailovú adresu.'
+    if (phone && !candidatePhonePattern.test(phone))
+      nextErrors.phoneNumber = 'Telefón zadajte vo formáte +421905123456 bez medzier.'
+
+    setErrors(nextErrors)
+    return Object.keys(nextErrors).length === 0
+  }
+
+  async function handleSubmit() {
+    setSubmitError(null)
+    if (!validate()) return
+
+    try {
+      await createApplication.mutateAsync({
+        jobPostId: post.id,
+        firstName: values.firstName.trim(),
+        lastName: values.lastName.trim(),
+        email: values.email.trim(),
+        phoneNumber: values.phoneNumber.trim() || null,
+      })
+      onSuccess()
+    } catch (error) {
+      if (error instanceof ApiError) {
+        const fieldErrors = problemFieldErrors(error)
+        if (Object.keys(fieldErrors).length > 0) {
+          setErrors(fieldErrors)
+          return
+        }
+      }
+      setSubmitError(problemMessage(error as Error))
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(_, data) => {
+        if (!data.open && !createApplication.isPending) onClose()
+      }}
+    >
+      <DialogSurface style={{ maxWidth: '580px', width: '92vw', padding: 0, overflow: 'hidden' }}>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault()
+            void handleSubmit()
+          }}
+        >
+          <DialogBody style={{ gap: 0 }}>
+            <DialogTitle
+              style={{
+                backgroundColor: '#F8FAFC',
+                borderBottom: '1px solid #E2E8F0',
+                padding: '18px 24px',
+              }}
+            >
+              Nový kandidát
+            </DialogTitle>
+            <DialogContent style={{ display: 'grid', gap: '16px', padding: '20px 24px' }}>
+              <div style={{ fontSize: '13px', color: '#64748B' }}>
+                Pracovná pozícia: {post.title}
+              </div>
+
+              {submitError && (
+                <MessageBar intent="error">
+                  <MessageBarBody>{submitError}</MessageBarBody>
+                </MessageBar>
+              )}
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                  gap: '16px',
+                }}
+              >
+                <Field
+                  label={
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        color: '#64748B',
+                        letterSpacing: '0.04em',
+                      }}
+                    >
+                      MENO *
+                    </span>
+                  }
+                  validationMessage={errors.firstName}
+                >
+                  <Input
+                    placeholder="Zadajte hodnotu"
+                    value={values.firstName}
+                    onChange={(_, data) =>
+                      setValues((v) => ({ ...v, firstName: data.value }))
+                    }
+                    disabled={createApplication.isPending}
+                  />
+                </Field>
+                <Field
+                  label={
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        color: '#64748B',
+                        letterSpacing: '0.04em',
+                      }}
+                    >
+                      PRIEZVISKO *
+                    </span>
+                  }
+                  validationMessage={errors.lastName}
+                >
+                  <Input
+                    placeholder="Zadajte hodnotu"
+                    value={values.lastName}
+                    onChange={(_, data) =>
+                      setValues((v) => ({ ...v, lastName: data.value }))
+                    }
+                    disabled={createApplication.isPending}
+                  />
+                </Field>
+                <Field
+                  label={
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        color: '#64748B',
+                        letterSpacing: '0.04em',
+                      }}
+                    >
+                      E-MAIL *
+                    </span>
+                  }
+                  validationMessage={errors.email}
+                >
+                  <Input
+                    type="email"
+                    placeholder="Zadajte hodnotu"
+                    value={values.email}
+                    onChange={(_, data) =>
+                      setValues((v) => ({ ...v, email: data.value }))
+                    }
+                    disabled={createApplication.isPending}
+                  />
+                </Field>
+                <Field
+                  label={
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        color: '#64748B',
+                        letterSpacing: '0.04em',
+                      }}
+                    >
+                      TELEFÓNNE ČÍSLO
+                    </span>
+                  }
+                  validationMessage={errors.phoneNumber}
+                >
+                  <Input
+                    type="tel"
+                    placeholder="Zadajte hodnotu"
+                    value={values.phoneNumber}
+                    onChange={(_, data) =>
+                      setValues((v) => ({ ...v, phoneNumber: data.value }))
+                    }
+                    disabled={createApplication.isPending}
+                  />
+                </Field>
+              </div>
+            </DialogContent>
+            <DialogActions
+              style={{
+                backgroundColor: '#F8FAFC',
+                borderTop: '1px solid #E2E8F0',
+                padding: '14px 24px',
+              }}
+            >
+              <Button
+                type="button"
+                appearance="secondary"
+                size="small"
+                style={{ padding: '4px 12px' }}
+                onClick={onClose}
+                disabled={createApplication.isPending}
+              >
+                Zrušiť
+              </Button>
+              <Button
+                type="submit"
+                appearance="primary"
+                size="small"
+                style={{
+                  backgroundColor: '#C2410C',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  fontWeight: 600,
+                  padding: '4px 12px',
+                }}
+                disabled={createApplication.isPending}
+              >
+                {createApplication.isPending ? 'Vytvára sa…' : 'Vytvoriť kandidáta'}
+              </Button>
             </DialogActions>
           </DialogBody>
         </form>
