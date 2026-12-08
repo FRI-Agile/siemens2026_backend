@@ -33,6 +33,9 @@ public static class ModuleEvents
 
     /// <summary>A recruiter or an administrator corrected a candidate's name, e-mail or phone.</summary>
     public const string ApplicationUpdated = "application_updated";
+
+    /// <summary>A recruiter or an administrator deleted a document submitted with an application.</summary>
+    public const string ApplicationDocumentDeleted = "application_document_deleted";
 }
 
 /// <summary>Where a job post is in its life (<c>job_post.status</c>).</summary>
