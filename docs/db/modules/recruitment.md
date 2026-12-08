@@ -261,6 +261,16 @@ copy is `ApplicationStatuses` in `RecruitmentVocabulary.cs`; change both togethe
   recruiter's candidate answers `404`. The caller goes to `updated_by`. An e-mail another candidate on the same post
   already has, in any case, is `409`; changing only the case of the candidate's own e-mail is allowed. Every save
   writes the row, so a stale `version` is `409` even when the values sent are the ones stored.
+- **Staff attach a document to a candidate** (`AddApplicationDocument`, `POST /applications/{id}/documents`, body
+  `type` and `fileId`, `201`): to a manually added candidate, who is created without documents, or to one who applied
+  through the form. Same reach as correcting the candidate; a hiring manager is `403`, a candidate outside the caller's
+  reach `404`. The client uploads the file first (`POST /files/uploads`, purpose `application_document`), and the
+  handler checks it with `IFileReferences.ValidateAsync` before writing, so a file of the wrong type, over 10 MB,
+  expired or never uploaded is `400` on `FileId` and nothing is added; so is a file another document already has. The
+  form's limits hold: one `životopis` and one `motivačný list` (a second is `409`; the client replaces the one there
+  is), and up to 3 `iné` (`ApplicationDocumentTypes.MaxOther`; a fourth is `409`). The count runs under
+  `SELECT … FOR UPDATE` on the candidate's row, so concurrent requests cannot pass the limit together. A POST, so it
+  carries an `Idempotency-Key`. The answer carries the file's name, type and size.
 - **Staff delete a candidate's document** (`DeleteApplicationDocument`,
   `DELETE /applications/{id}/documents/{documentId}`, `204`): same reach as correcting the candidate — a recruiter on a
   post assigned to them, an administrator on any post (`JobPostAccess.Recruitable`); a hiring manager is refused by the
@@ -366,17 +376,19 @@ copy is `ApplicationDocumentTypes` in `RecruitmentVocabulary.cs`; change both to
 - **The CV is the row with `type = 'životopis'`.** The application form requires one and allows one cover letter
   (`motivačný list`); `uq_application_document_application_id_type` keeps both to one row per application, so the AI
   scoring (ADR-024) reads an application's CV by `(application_id, 'životopis')` with no ambiguity. The form takes up to
-  3 `iné` documents (`ApplicationDocumentTypes.MaxOther`); the table does not limit them, so staff could add more later.
+  3 `iné` documents (`ApplicationDocumentTypes.MaxOther`); the table does not limit them, and `AddApplicationDocument`
+  holds staff to the same 3.
 - **Every document is PDF, Word (`.doc`, `.docx`), JPEG or PNG, at most 10 MB** — the `application_document` file
   purpose, enforced by the Files module at upload and again on the stored object before the row is saved. A CV may
   therefore be an image, which the AI scoring has to read as one.
 - **Each application references its own upload.** Re-sending a file id already attached to another application is
   refused with `400` on that field (`uq_application_document_file_id`): the client uploads the file again.
 - **Staff see clean files only:** a file is downloadable once ClamAV cleared it, which the download endpoint checks.
-- **Staff may delete a document or replace its file** (`DeleteApplicationDocument`, `ReplaceApplicationDocument`, see
-  `application` above). Both go through EF Core on the tracked row, not `ExecuteDelete`/`ExecuteUpdate`, so the outbox
-  sees them: a delete releases the file, a replacement confirms the new file and releases the old one, attributed to
-  the staff member in the outbox row's actor. The row still has no `updated_by` ([ADR-D008](../decision-log.md#adr-d008--rows-an-anonymous-applicant-creates-have-no-created_by)).
+- **Staff may attach a document, replace its file or delete it** (`AddApplicationDocument`,
+  `ReplaceApplicationDocument`, `DeleteApplicationDocument`, see `application` above). All go through EF Core on the
+  tracked row, not `ExecuteUpdate`/`ExecuteDelete`, so the outbox sees them: an insert confirms the file, a delete
+  releases it, a replacement confirms the new file and releases the old one, attributed to the staff member in the
+  outbox row's actor. The row still has no `updated_by` ([ADR-D008](../decision-log.md#adr-d008--rows-an-anonymous-applicant-creates-have-no-created_by)).
 - **Deletes the outbox cannot see.** Deleting an `application` cascades to these rows in the database. That feature
   reads the rows' `file_id`s first and publishes `files_released` in the same transaction.
 

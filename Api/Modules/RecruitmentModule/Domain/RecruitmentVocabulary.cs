@@ -37,6 +37,9 @@ public static class ModuleEvents
     /// <summary>A recruiter or an administrator deleted a document submitted with an application.</summary>
     public const string ApplicationDocumentDeleted = "application_document_deleted";
 
+    /// <summary>A recruiter or an administrator attached a document to an application.</summary>
+    public const string ApplicationDocumentAdded = "application_document_added";
+
     /// <summary>A recruiter or an administrator replaced the file of a document submitted with an application.</summary>
     public const string ApplicationDocumentReplaced = "application_document_replaced";
 }
@@ -165,6 +168,9 @@ public static class ApplicationDocumentTypes
     /// <summary>Anything else: certificates, references, a portfolio.</summary>
     public const string Other = "iné";
 
-    /// <summary>How many <see cref="Other"/> documents the application form takes; the table does not limit them.</summary>
+    /// <summary>
+    /// How many <see cref="Other"/> documents an application may have, from the form or attached by staff later; the
+    /// table does not limit them, the features do.
+    /// </summary>
     public const int MaxOther = 3;
 }

@@ -59,6 +59,7 @@ A candidate is one application to one job post ([`recruitment.application`](../d
 | See candidates in every other state | ✅ | ✅ | ✅ |
 | Create a candidate manually | ✅ | ❌ | ✅ |
 | Update a candidate's details | ✅ | ❌ | ✅ |
+| Attach a document to a candidate (one CV, one cover letter, up to 3 others) | ✅ | ❌ | ✅ |
 | Delete a candidate's document (the client asks the user to confirm first) | ✅ | ❌ | ✅ |
 | Replace a candidate's document with a newer file | ✅ | ❌ | ✅ |
 | Change a candidate's status | ✅ | ❌ | ⚠️ partly, see [§4](#4-candidate-status) |
@@ -109,7 +110,7 @@ The endpoints enforce the role with the `staff-*` policies ([iam.md §2.3](iam.m
 | Policy | Admitted roles | Used for |
 | ------ | -------------- | -------- |
 | `staff` | Recruiter, Hiring manager, Admin | Reading posts and candidates within reach |
-| `staff-recruiter` | Recruiter, Admin | Creating and updating candidates, moving and rejecting them, deleting and replacing their documents |
+| `staff-recruiter` | Recruiter, Admin | Creating and updating candidates, moving and rejecting them, attaching, replacing and deleting their documents |
 | `staff-hiring-manager` | Hiring manager, Admin | Creating, editing, closing and reopening posts; the recruiter picker |
 | `staff-admin` | Admin | Staff accounts; the hiring-manager picker |
 
@@ -120,7 +121,6 @@ Where the code (Recruitment module) differs from the model above:
 | Area | Model | Code today |
 | ---- | ----- | ---------- |
 | Candidate status change | [§4](#4-candidate-status) | Not implemented |
-| Attaching documents to a manually created candidate | Recruiter, Admin | Not implemented: `POST /applications` creates the candidate without documents |
 
 ## 8. Open questions
 

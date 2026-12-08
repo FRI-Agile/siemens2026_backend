@@ -149,8 +149,8 @@ Applicants have no account ([ADD §2](../architecture/ADD.md#2-purpose)), so the
 - These tables leave the column out rather than make it nullable: it would be `NULL` on every row, and a sentinel id
   would pretend to be a user. Who created the row is implied by the table.
 - `candidate` and `application` keep `updated_by`, because staff edit them. `application_document` drops it too: only
-  the system moves its status. *(Since 2026-12-08 staff also replace a document's file; who did it is recorded as the
-  actor of its outbox row, and the column is still left out.)*
+  the system moves its status. *(Since 2026-12-08 staff also attach documents and replace their files; who did it is
+  recorded as the actor of the outbox row, and the columns are still left out.)*
 - `version` and the audit trigger stay on all three. A candidate is identified by e-mail (`uq_candidate_email`), and a
   later application with a known e-mail is linked to the existing candidate without changing it, since nothing proves
   the applicant owns the address. *(Superseded by ADR-D010: `candidate` is gone, and its details live on
