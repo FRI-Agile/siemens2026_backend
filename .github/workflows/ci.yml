@@ -11,8 +11,8 @@ jobs:
   backend:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - run: dotnet test --solution Api/Api.slnx
@@ -23,8 +23,8 @@ jobs:
       run:
         working-directory: App
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -46,7 +46,7 @@ jobs:
   infra:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Compiles and lints the templates; no sign-in needed.
       - run: az bicep build --file infra/main.bicep --stdout > /dev/null
       - run: for f in deploy/host/hh-* deploy/render-bundle.sh scripts/azure/*.sh; do bash -n "$f"; done
@@ -75,11 +75,11 @@ jobs:
       # A throttled scan reports clean without testing anything (ADR-020).
       RateLimiting__PermitLimit: '1000000'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
