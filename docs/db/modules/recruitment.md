@@ -267,8 +267,17 @@ copy is `ApplicationStatuses` in `RecruitmentVocabulary.cs`; change both togethe
   `staff-recruiter` policy (`403`), and another recruiter's candidate, a document of another candidate or one already
   deleted answers `404`. The delete cannot be undone, so the staff client must ask the user to confirm before it calls it. It removes
   the tracked row, so change capture records it with the caller as actor and the Files module releases the file
-  (see `application_document`). No `version` is sent: nothing but this delete changes a document after it is saved,
-  and a request that loses a race with another delete of the same row is `409`. Any document may go, the CV included.
+  (see `application_document`). No `version` is sent: the document goes whatever file it has now, and a request that
+  loses a race with another delete of the same row is `409`. Any document may go, the CV included.
+- **Staff replace a candidate's document with a newer file** (`ReplaceApplicationDocument`,
+  `PUT /applications/{id}/documents/{documentId}`, body `fileId` and `version`): same reach and answers as deleting
+  one. There are no versions of a document yet: the new file takes the old one's place, and the document keeps its id
+  and `type`. The client uploads the file first (`POST /files/uploads`, purpose `application_document`), as the form
+  does, and the handler checks it with `IFileReferences.ValidateAsync` before it changes anything, so a file of the
+  wrong type or over 10 MB, one whose upload expired or one never uploaded is `400` on `FileId` and the document keeps
+  its file. A file another document already has is `400` too (`uq_application_document_file_id`). The document's
+  `version` must be the one read (`409` otherwise); sending the file it already has answers the document as it is,
+  since only a retry of the same request can do that. The answer carries the new file's name, type and size.
 - **The hiring manager never sees `nová žiadosť`.** A candidate the recruiter has not screened yet is left out of the
   list, its total and the detail for a caller who reaches the post only as its hiring manager
   (`JobPostAccess.SeesNewApplicationsOf`): an administrator sees them on every post, a recruiter on the posts assigned
@@ -276,7 +285,8 @@ copy is `ApplicationStatuses` in `RecruitmentVocabulary.cs`; change both togethe
   `nová žiadosť` then finds nothing, and the detail answers `404`, as for a candidate outside the caller's reach.
 - **The candidate detail** (`GetApplication`, `GET /applications/{id}`) shows the name, e-mail, phone, the post (id,
   title, status), the status, whether it was added by hand and by whom, `version`, and the documents: the CV first,
-  then the cover letter, then the others oldest first, each as its `type` and `file_id`. The client reads a file's
+  then the cover letter, then the others oldest first, each as its `type`, `file_id`, `updated_at` (when its file was
+  last replaced) and `version` (which replacing it must carry). The client reads a file's
   name, type and size from `GET /files/{file_id}/url`, which answers `404` until the malware scan has cleared it. Same
   reach as the list; any other candidate answers `404`.
 - **One name column to search.** `display_name` is generated, so it cannot drift from the parts and the application
@@ -363,8 +373,10 @@ copy is `ApplicationDocumentTypes` in `RecruitmentVocabulary.cs`; change both to
 - **Each application references its own upload.** Re-sending a file id already attached to another application is
   refused with `400` on that field (`uq_application_document_file_id`): the client uploads the file again.
 - **Staff see clean files only:** a file is downloadable once ClamAV cleared it, which the download endpoint checks.
-- **Staff may delete a document** (`DeleteApplicationDocument`, see `application` above). The row is removed through EF
-  Core, not `ExecuteDelete`, so the outbox sees it and the file is released, attributed to the staff member.
+- **Staff may delete a document or replace its file** (`DeleteApplicationDocument`, `ReplaceApplicationDocument`, see
+  `application` above). Both go through EF Core on the tracked row, not `ExecuteDelete`/`ExecuteUpdate`, so the outbox
+  sees them: a delete releases the file, a replacement confirms the new file and releases the old one, attributed to
+  the staff member in the outbox row's actor. The row still has no `updated_by` ([ADR-D008](../decision-log.md#adr-d008--rows-an-anonymous-applicant-creates-have-no-created_by)).
 - **Deletes the outbox cannot see.** Deleting an `application` cascades to these rows in the database. That feature
   reads the rows' `file_id`s first and publishes `files_released` in the same transaction.
 
