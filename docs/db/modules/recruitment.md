@@ -261,6 +261,14 @@ copy is `ApplicationStatuses` in `RecruitmentVocabulary.cs`; change both togethe
   recruiter's candidate answers `404`. The caller goes to `updated_by`. An e-mail another candidate on the same post
   already has, in any case, is `409`; changing only the case of the candidate's own e-mail is allowed. Every save
   writes the row, so a stale `version` is `409` even when the values sent are the ones stored.
+- **Staff delete a candidate's document** (`DeleteApplicationDocument`,
+  `DELETE /applications/{id}/documents/{documentId}`, `204`): same reach as correcting the candidate — a recruiter on a
+  post assigned to them, an administrator on any post (`JobPostAccess.Recruitable`); a hiring manager is refused by the
+  `staff-recruiter` policy (`403`), and another recruiter's candidate, a document of another candidate or one already
+  deleted answers `404`. The delete cannot be undone, so the staff client must ask the user to confirm before it calls it. It removes
+  the tracked row, so change capture records it with the caller as actor and the Files module releases the file
+  (see `application_document`). No `version` is sent: nothing but this delete changes a document after it is saved,
+  and a request that loses a race with another delete of the same row is `409`. Any document may go, the CV included.
 - **The hiring manager never sees `nová žiadosť`.** A candidate the recruiter has not screened yet is left out of the
   list, its total and the detail for a caller who reaches the post only as its hiring manager
   (`JobPostAccess.SeesNewApplicationsOf`): an administrator sees them on every post, a recruiter on the posts assigned
@@ -355,6 +363,8 @@ copy is `ApplicationDocumentTypes` in `RecruitmentVocabulary.cs`; change both to
 - **Each application references its own upload.** Re-sending a file id already attached to another application is
   refused with `400` on that field (`uq_application_document_file_id`): the client uploads the file again.
 - **Staff see clean files only:** a file is downloadable once ClamAV cleared it, which the download endpoint checks.
+- **Staff may delete a document** (`DeleteApplicationDocument`, see `application` above). The row is removed through EF
+  Core, not `ExecuteDelete`, so the outbox sees it and the file is released, attributed to the staff member.
 - **Deletes the outbox cannot see.** Deleting an `application` cascades to these rows in the database. That feature
   reads the rows' `file_id`s first and publishes `files_released` in the same transaction.
 

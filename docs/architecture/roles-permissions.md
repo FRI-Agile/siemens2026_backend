@@ -59,6 +59,7 @@ A candidate is one application to one job post ([`recruitment.application`](../d
 | See candidates in every other state | ✅ | ✅ | ✅ |
 | Create a candidate manually | ✅ | ❌ | ✅ |
 | Update a candidate's details | ✅ | ❌ | ✅ |
+| Delete a candidate's document (the client asks the user to confirm first) | ✅ | ❌ | ✅ |
 | Change a candidate's status | ✅ | ❌ | ⚠️ partly, see [§4](#4-candidate-status) |
 | Reject a candidate (`odmietnutý`) | ✅ | ❌ | ✅ |
 
@@ -107,7 +108,7 @@ The endpoints enforce the role with the `staff-*` policies ([iam.md §2.3](iam.m
 | Policy | Admitted roles | Used for |
 | ------ | -------------- | -------- |
 | `staff` | Recruiter, Hiring manager, Admin | Reading posts and candidates within reach |
-| `staff-recruiter` | Recruiter, Admin | Creating and updating candidates, moving and rejecting them |
+| `staff-recruiter` | Recruiter, Admin | Creating and updating candidates, moving and rejecting them, deleting their documents |
 | `staff-hiring-manager` | Hiring manager, Admin | Creating, editing, closing and reopening posts; the recruiter picker |
 | `staff-admin` | Admin | Staff accounts; the hiring-manager picker |
 
