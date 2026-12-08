@@ -25,6 +25,10 @@ RUN go mod init healthyhires/caddy \
  && CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o /caddy .
 
 FROM docker.io/library/caddy:2.11.9@sha256:0c2243efcf437ab7f7a978f1027fcf0d4f9be8a75df27b1b3fbc5dbe0ffa8cf0
+# The Caddy image ships Alpine packages with High findings that Alpine has already fixed (busybox 1.37.0-r32,
+# OpenSSL 3.5.10-r0). Upgrading them here keeps the Trivy gate free of fixable findings (ADR-008). Drop this once
+# the Caddy image is rebuilt on the patched packages.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libcrypto3 libssl3
 COPY --from=caddy /caddy /usr/bin/caddy
 COPY configs_production/Caddyfile.production /etc/caddy/Caddyfile
 COPY configs_production/site.caddy /etc/caddy/site.caddy
