@@ -54,7 +54,10 @@ public sealed record ApplicationJobPost(Guid Id, string Title, string Status);
 /// The file. <c>GET /files/{fileId}/url</c> gives its name, type and size with a download link, once the malware scan
 /// has cleared it; until then it answers <c>404</c>.
 /// </param>
-public sealed record ApplicationDocumentItem(Guid Id, string Type, Guid FileId, DateTimeOffset CreatedAt);
+/// <param name="UpdatedAt">When its file was last replaced; <c>null</c> when never.</param>
+/// <param name="Version">The optimistic-locking version replacing its file must carry.</param>
+public sealed record ApplicationDocumentItem(
+    Guid Id, string Type, Guid FileId, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt, short Version);
 
 internal sealed class GetApplicationHandler(RecruitmentDbContext db)
     : IQueryHandler<GetApplicationQuery, GetApplicationResponse>
@@ -82,7 +85,7 @@ internal sealed class GetApplicationHandler(RecruitmentDbContext db)
             .OrderBy(d => d.Type == ApplicationDocumentTypes.Cv ? 0 : d.Type == ApplicationDocumentTypes.CoverLetter ? 1 : 2)
             .ThenBy(d => d.CreatedAt)
             .ThenBy(d => d.Id)
-            .Select(d => new ApplicationDocumentItem(d.Id, d.Type, d.FileId, d.CreatedAt))
+            .Select(d => new ApplicationDocumentItem(d.Id, d.Type, d.FileId, d.CreatedAt, d.UpdatedAt, d.Version))
             .ToListAsync(ct);
 
         var a = found.Application;

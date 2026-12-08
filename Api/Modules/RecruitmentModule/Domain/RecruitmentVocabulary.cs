@@ -36,6 +36,9 @@ public static class ModuleEvents
 
     /// <summary>A recruiter or an administrator deleted a document submitted with an application.</summary>
     public const string ApplicationDocumentDeleted = "application_document_deleted";
+
+    /// <summary>A recruiter or an administrator replaced the file of a document submitted with an application.</summary>
+    public const string ApplicationDocumentReplaced = "application_document_replaced";
 }
 
 /// <summary>Where a job post is in its life (<c>job_post.status</c>).</summary>
