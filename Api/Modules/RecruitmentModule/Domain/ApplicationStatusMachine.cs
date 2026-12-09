@@ -72,6 +72,10 @@ public static class ApplicationStatusMachine
                 $"Presun zo stavu „{from}“ do stavu „{to}“ môže urobiť iba {Describe(transition.Roles)}.");
     }
 
+    /// <summary>Whether a caller holding <paramref name="roles"/> may correct a status (<see cref="Correct"/>): an administrator.</summary>
+    /// <param name="roles">The roles the caller holds on the candidate's post (<see cref="StaffRoles"/>).</param>
+    public static bool MayCorrect(IReadOnlyCollection<string> roles) => roles.Contains(StaffRoles.Admin);
+
     /// <summary>
     /// Checks a correction of a wrongly recorded status, <paramref name="from"/> → <paramref name="to"/>: outside the
     /// process, so to any other state and from any state, final ones included, but by an administrator only.
@@ -84,7 +88,7 @@ public static class ApplicationStatusMachine
     /// <exception cref="ConflictException">The candidate already is in <paramref name="to"/>.</exception>
     public static string Correct(string from, string to, IReadOnlyCollection<string> roles)
     {
-        if (!roles.Contains(StaffRoles.Admin))
+        if (!MayCorrect(roles))
             throw new ForbiddenException("Stav kandidáta môže opraviť iba administrátor.");
         if (from == to)
             throw new ConflictException($"Kandidát už je v stave „{to}“.");

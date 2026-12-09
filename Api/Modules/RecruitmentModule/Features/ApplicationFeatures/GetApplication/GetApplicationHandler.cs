@@ -9,7 +9,7 @@ namespace RecruitmentModule.Features.ApplicationFeatures.GetApplication;
 
 /// <summary>
 /// A staff member opens one candidate (<i>detail kandidáta</i>): who they are, which post they applied to, where they
-/// are in the pipeline and their documents.
+/// are in the pipeline, which states the caller may move them to, and their documents.
 /// </summary>
 public sealed record GetApplicationQuery
 {
@@ -28,6 +28,16 @@ public sealed record GetApplicationQuery
 /// <param name="CreatedAt">When it was submitted or added.</param>
 /// <param name="CreatedBy">Who added a manual application; <c>null</c> when submitted.</param>
 /// <param name="Version">The optimistic-locking version a later change must carry.</param>
+/// <param name="AllowedStatuses">
+/// The states the caller may move the candidate to with <c>PUT /applications/{id}/status</c>, in process order: only the
+/// next phase and <c>odmietnutý</c>, and only those that belong to the caller's role on this post
+/// (<see cref="ApplicationStatusMachine.AllowedTargets"/>). Empty in a final state, and for a recruiter once the candidate
+/// is past <c>nová žiadosť</c>.
+/// </param>
+/// <param name="CanCorrectStatus">
+/// Whether the caller may correct the status to any other state with <c>PUT /applications/{id}/status/correction</c>:
+/// an administrator only (<see cref="ApplicationStatusMachine.MayCorrect"/>).
+/// </param>
 /// <param name="Documents">The CV first, then the cover letter, then the others, oldest first.</param>
 public sealed record GetApplicationResponse(
     Guid Id,
@@ -42,6 +52,8 @@ public sealed record GetApplicationResponse(
     Guid? CreatedBy,
     DateTimeOffset? UpdatedAt,
     short Version,
+    IReadOnlyList<string> AllowedStatuses,
+    bool CanCorrectStatus,
     IReadOnlyList<ApplicationDocumentItem> Documents);
 
 /// <summary>The post a candidate applied to.</summary>
@@ -72,6 +84,7 @@ internal sealed class GetApplicationHandler(RecruitmentDbContext db)
                 Application = a,
                 Post = new ApplicationJobPost(p.Id, p.Title, p.Status),
                 p.RecruiterId,
+                p.HiringManagerId,
             })
             .SingleOrDefaultAsync(ct);
 
@@ -88,9 +101,14 @@ internal sealed class GetApplicationHandler(RecruitmentDbContext db)
             .Select(d => new ApplicationDocumentItem(d.Id, d.Type, d.FileId, d.CreatedAt, d.UpdatedAt, d.Version))
             .ToListAsync(ct);
 
+        // What the caller may do with the status, as the state machine decides it for their roles on this post, so the
+        // client offers exactly that and repeats none of the rules.
+        IReadOnlyCollection<string> roles = query.Access.RolesOn(found.RecruiterId, found.HiringManagerId);
+
         var a = found.Application;
         return new GetApplicationResponse(
             a.Id, a.FirstName, a.LastName, a.Email, a.PhoneNumber, found.Post, a.Status, a.IsManual, a.CreatedAt,
-            a.CreatedBy, a.UpdatedAt, a.Version, documents);
+            a.CreatedBy, a.UpdatedAt, a.Version, ApplicationStatusMachine.AllowedTargets(a.Status, roles),
+            ApplicationStatusMachine.MayCorrect(roles), documents);
     }
 }

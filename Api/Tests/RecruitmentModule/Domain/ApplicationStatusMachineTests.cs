@@ -114,4 +114,13 @@ public class ApplicationStatusMachineTests
     [Fact]
     public void A_correction_to_the_same_state_is_a_conflict() =>
         Assert.Throws<ConflictException>(() => ApplicationStatusMachine.Correct(Offer, Offer, [Admin]));
+
+    [Fact]
+    public void Only_an_administrator_may_correct()
+    {
+        Assert.True(ApplicationStatusMachine.MayCorrect([Admin]));
+        Assert.True(ApplicationStatusMachine.MayCorrect([Recruiter, Admin]));
+        Assert.False(ApplicationStatusMachine.MayCorrect([Recruiter, Manager]));
+        Assert.False(ApplicationStatusMachine.MayCorrect([]));
+    }
 }

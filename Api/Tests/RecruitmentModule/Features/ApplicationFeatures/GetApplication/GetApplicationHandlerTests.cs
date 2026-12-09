@@ -134,4 +134,40 @@ public class GetApplicationHandlerTests
         await Assert.ThrowsAsync<NotFoundException>(() => new GetApplicationHandler(db)
             .HandleAsync(new() { ApplicationId = Guid.CreateVersion7(), Access = JobPostSeed.AdminAccess }, ct));
     }
+
+    public static TheoryData<string, string, string[], bool> StatusOptions => new()
+    {
+        // who, the candidate's status, the states offered, whether they may correct
+        { "recruiter", ApplicationStatuses.New, [ApplicationStatuses.Screening, ApplicationStatuses.Rejected], false },
+        { "recruiter", ApplicationStatuses.Screening, [], false },
+        { "hiring manager", ApplicationStatuses.Screening, [ApplicationStatuses.Interview, ApplicationStatuses.Rejected], false },
+        { "hiring manager", ApplicationStatuses.Interview, [ApplicationStatuses.Offer, ApplicationStatuses.Rejected], false },
+        { "hiring manager", ApplicationStatuses.Offer, [ApplicationStatuses.Hired, ApplicationStatuses.Rejected], false },
+        { "hiring manager", ApplicationStatuses.Hired, [], false },
+        { "hiring manager", ApplicationStatuses.Rejected, [], false },
+        { "admin", ApplicationStatuses.New, [ApplicationStatuses.Screening, ApplicationStatuses.Rejected], true },
+        { "admin", ApplicationStatuses.Interview, [ApplicationStatuses.Offer, ApplicationStatuses.Rejected], true },
+        { "admin", ApplicationStatuses.Rejected, [], true },
+    };
+
+    [Theory]
+    [MemberData(nameof(StatusOptions))]
+    public async Task Offers_only_the_next_phase_and_rejection_that_are_the_callers(
+        string who, string status, string[] offered, bool canCorrect)
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using RecruitmentDbContext db = TestDb.NewRecruitmentContext();
+        (JobPost post, Application application) = await SeedAsync(db, ct, status);
+        JobPostAccess access = who switch
+        {
+            "admin" => JobPostSeed.AdminAccess,
+            "recruiter" => JobPostSeed.RecruiterOf(post),
+            _ => JobPostSeed.ManagerOf(post),
+        };
+
+        GetApplicationResponse detail = await new GetApplicationHandler(db).HandleAsync(Query(application, access), ct);
+
+        Assert.Equal(offered, detail.AllowedStatuses);
+        Assert.Equal(canCorrect, detail.CanCorrectStatus);
+    }
 }

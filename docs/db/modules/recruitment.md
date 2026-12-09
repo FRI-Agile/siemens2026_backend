@@ -307,7 +307,9 @@ copy is `ApplicationStatuses` in `RecruitmentVocabulary.cs`; change both togethe
   to them, so someone holding both roles sees them only where they are the post's recruiter. Filtering for
   `nová žiadosť` then finds nothing, and the detail answers `404`, as for a candidate outside the caller's reach.
 - **The candidate detail** (`GetApplication`, `GET /applications/{id}`) shows the name, e-mail, phone, the post (id,
-  title, status), the status, whether it was added by hand and by whom, `version`, and the documents: the CV first,
+  title, status), the status, whether it was added by hand and by whom, `version`, what the caller may do with the
+  status (`allowedStatuses`, the states `ApplicationStatusMachine.AllowedTargets` gives their roles on this post, and
+  `canCorrectStatus`, true for an administrator), and the documents: the CV first,
   then the cover letter, then the others oldest first, each as its `type`, `file_id`, `updated_at` (when its file was
   last replaced) and `version` (which replacing it must carry). The client reads a file's
   name, type and size from `GET /files/{file_id}/url`, which answers `404` until the malware scan has cleared it. Same

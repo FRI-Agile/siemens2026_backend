@@ -98,6 +98,12 @@ public class GetApplicationEndpointTests
                 detail.GetProperty("status").GetString()));
             Assert.Equal("Product Owner", detail.GetProperty("jobPost").GetProperty("title").GetString());
             Assert.Equal(0, detail.GetProperty("documents").GetArrayLength());
+            // The token's role on this post decides what the client offers: here the next phase and rejection.
+            string[] offered = status == ApplicationStatuses.New
+                ? [ApplicationStatuses.Screening, ApplicationStatuses.Rejected]
+                : [ApplicationStatuses.Interview, ApplicationStatuses.Rejected];
+            Assert.Equal(offered, detail.GetProperty("allowedStatuses").EnumerateArray().Select(s => s.GetString()));
+            Assert.Equal(role == StaffRoles.Admin, detail.GetProperty("canCorrectStatus").GetBoolean());
         }
     }
 

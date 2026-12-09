@@ -110,6 +110,10 @@ Source: [application-status.plantuml](../diagrams/api/application-status.plantum
   transition table, and the endpoint only asks it whether the caller, in the roles they hold *on this post*, may make
   the move. Someone who is an administrator moves as `Admin`; otherwise as the post's hiring manager or its recruiter,
   whichever the move belongs to.
+- **The client offers what the machine allows.** The candidate detail (`GET /applications/{id}`) carries
+  `allowedStatuses`: the next phase and `odmietnutý`, only those the caller's role on this post may make, in process
+  order, and empty in a final state or for a recruiter past `nová žiadosť`. `canCorrectStatus` says whether the caller
+  may correct the status ([below](#status-correction)). The client shows exactly these and repeats none of the rules.
 
 ### Status correction
 
