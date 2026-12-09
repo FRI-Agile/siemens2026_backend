@@ -137,6 +137,32 @@ export interface ApplicationDetail {
   documents: { id: string; type: string; fileId: string; createdAt: string }[]
 }
 
+export interface ApplicationStatusHistory {
+  applicationId: string
+  status: ApplicationStatus
+  items: {
+    id: string
+    fromStatus: ApplicationStatus
+    toStatus: ApplicationStatus
+    changedAt: string
+    changedByName: string
+    changedByRole: string
+    isCorrection: boolean
+  }[]
+}
+
+export function useApplicationStatusHistory(applicationId: string, enabled: boolean) {
+  const auth = useStaffAuth()
+  return useQuery({
+    queryKey: ['recruitment', 'applications', applicationId, 'status-history'],
+    queryFn: async ({ signal }) => request<ApplicationStatusHistory>(
+      `/api/v1/recruitment/applications/${encodeURIComponent(applicationId)}/status-history`,
+      { headers: { Authorization: `Bearer ${await getAccessToken(auth)}` }, signal },
+    ),
+    enabled: Boolean(applicationId) && enabled,
+  })
+}
+
 /** `GET /api/v1/recruitment/applications/{applicationId}` */
 export function useApplication(applicationId: string) {
   const auth = useStaffAuth()

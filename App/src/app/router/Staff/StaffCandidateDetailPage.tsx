@@ -29,6 +29,7 @@ import { renderAsync } from 'docx-preview'
 import {
   useAddApplicationDocument,
   useApplication,
+  useApplicationStatusHistory,
   useChangeApplicationStatus,
   useCorrectApplicationStatus,
   useDeleteApplicationDocument,
@@ -313,6 +314,9 @@ export function StaffCandidateDetailPage() {
   const styles = useStyles()
   const { jobPostId = '', applicationId = '' } = useParams()
   const { data: application, error, isPending, refetch } = useApplication(applicationId)
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false)
+  const { data: statusHistory, error: historyError, isPending: historyPending } =
+    useApplicationStatusHistory(applicationId, isHistoryOpen)
   const { data: post } = useManagedJobPost(jobPostId)
   const { data: me } = useCurrentStaff()
   const queryClient = useQueryClient()
@@ -426,7 +430,7 @@ export function StaffCandidateDetailPage() {
         <Tab value="evaluations">Hodnotenia</Tab>
       </TabList>
 
-      {(canEdit || canChangeStatus || isAdmin) && (
+      {(canEdit || canChangeStatus || canCorrectStatus) && (
         <div
           style={{
             display: 'flex',
@@ -436,13 +440,14 @@ export function StaffCandidateDetailPage() {
             marginBottom: '20px',
           }}
         >
-          <Button
+          {(application.canCorrectStatus || me?.roles.includes('HiringManager') || me?.roles.includes('Recruiter')) ? <Button
             appearance="secondary"
             size="small"
             style={{ padding: '5px 12px', borderRadius: '6px' }}
+            onClick={() => setIsHistoryOpen(true)}
           >
             História stavu
-          </Button>
+          </Button> : null}
           {canCorrectStatus && (
             <Button
               appearance="primary"
@@ -870,6 +875,34 @@ export function StaffCandidateDetailPage() {
           </DialogSurface>
         </Dialog>
       )}
+
+      <Dialog open={isHistoryOpen} onOpenChange={(_, data) => setIsHistoryOpen(data.open)}>
+        <DialogSurface style={{ maxWidth: '600px', width: '90vw', padding: 0 }}>
+          <DialogBody style={{ gap: 0 }}>
+            <DialogTitle style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0', padding: '18px 24px' }}>
+              História stavu
+            </DialogTitle>
+            <DialogContent style={{ display: 'grid', gap: '10px', padding: '20px 24px' }}>
+              {historyPending && <Spinner label="Načítava sa história…" />}
+              {historyError && <MessageBar intent="error"><MessageBarBody>{problemMessage(historyError as Error)}</MessageBarBody></MessageBar>}
+              {!historyPending && !historyError && statusHistory?.items.length === 0 && (
+                <p style={{ margin: 0, color: '#64748B' }}>Zatiaľ bez zmien stavu.</p>
+              )}
+              {statusHistory?.items.map((item) => (
+                <div key={item.id} style={{ display: 'grid', gap: '6px', padding: '12px', borderRadius: '8px', backgroundColor: '#F1F5F9' }}>
+                  <strong>{applicationStatusLabels[item.fromStatus]} → {applicationStatusLabels[item.toStatus]}</strong>
+                  <span style={{ fontSize: '13px', color: '#64748B' }}>
+                    {new Date(item.changedAt).toLocaleString('sk-SK')} · {item.changedByName} · {item.changedByRole}{item.isCorrection ? ' · oprava' : ''}
+                  </span>
+                </div>
+              ))}
+            </DialogContent>
+            <DialogActions style={{ justifyContent: 'flex-end', padding: '14px 24px', backgroundColor: '#F8FAFC' }}>
+              <Button appearance="secondary" onClick={() => setIsHistoryOpen(false)}>Zavrieť</Button>
+            </DialogActions>
+          </DialogBody>
+        </DialogSurface>
+      </Dialog>
     </div>
   )
 }
