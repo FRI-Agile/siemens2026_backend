@@ -132,6 +132,8 @@ export interface ApplicationDetail {
   createdBy: string | null
   updatedAt: string | null
   version: number
+  allowedStatuses: ApplicationStatus[]
+  canCorrectStatus: boolean
   documents: { id: string; type: string; fileId: string; createdAt: string }[]
 }
 
@@ -235,6 +237,20 @@ export function useChangeApplicationStatus() {
           body: JSON.stringify({ status, version }),
           idempotencyKey,
         },
+      )
+    },
+  )
+}
+
+/** `PUT /api/v1/recruitment/applications/{applicationId}/status/correction`. */
+export function useCorrectApplicationStatus() {
+  const auth = useStaffAuth()
+  return useCommand(
+    async ({ applicationId, status, version }: { applicationId: string; status: ApplicationStatus; version: number }, idempotencyKey) => {
+      const accessToken = await getAccessToken(auth)
+      return request<{ id: string; status: ApplicationStatus; version: number }>(
+        `/api/v1/recruitment/applications/${encodeURIComponent(applicationId)}/status/correction`,
+        { method: 'PUT', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ status, version }), idempotencyKey },
       )
     },
   )

@@ -30,6 +30,7 @@ import {
   useAddApplicationDocument,
   useApplication,
   useChangeApplicationStatus,
+  useCorrectApplicationStatus,
   useDeleteApplicationDocument,
   useFileDownloadUrl,
   useUpdateApplication,
@@ -299,13 +300,6 @@ const docTypeLabels: Record<string, string> = {
   ine: 'Iné',
 }
 
-const nextApplicationStatus: Partial<Record<ApplicationStatus, ApplicationStatus>> = {
-  'nová žiadosť': 'predvýber',
-  predvýber: 'pohovor',
-  pohovor: 'ponuka',
-  ponuka: 'prijatý',
-}
-
 const applicationStatusLabels: Record<ApplicationStatus, string> = {
   'nová žiadosť': 'Nová žiadosť',
   predvýber: 'Predvýber',
@@ -323,6 +317,7 @@ export function StaffCandidateDetailPage() {
   const { data: me } = useCurrentStaff()
   const queryClient = useQueryClient()
   const changeApplicationStatus = useChangeApplicationStatus()
+  const correctApplicationStatus = useCorrectApplicationStatus()
   const [activeTab, setActiveTab] = useState<'info' | 'documents' | 'evaluations'>('info')
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isUploadOpen, setIsUploadOpen] = useState(false)
@@ -371,27 +366,23 @@ export function StaffCandidateDetailPage() {
     (Boolean(me?.roles.includes('Recruiter')) &&
       Boolean(post?.recruiterId) &&
       post?.recruiterId === me?.id)
-  const isAdmin = me?.roles.includes('Admin') ?? false
-  const isAssignedRecruiter =
-    Boolean(me?.roles.includes('Recruiter')) && post?.recruiterId === me?.id
-  const isAssignedHiringManager =
-    Boolean(me?.roles.includes('HiringManager')) && post?.hiringManagerId === me?.id
-  const canChangeStatus =
-    isAdmin ||
-    (isAssignedRecruiter && application.status === 'nová žiadosť') ||
-    (isAssignedHiringManager && application.status !== 'nová žiadosť')
-  const nextStatus = nextApplicationStatus[application.status]
+  const canCorrectStatus = application.canCorrectStatus
+  const allowedStatuses = application.allowedStatuses
+  const canChangeStatus = allowedStatuses.length > 0
+  const nextStatus = allowedStatuses.find((status) => status !== 'odmietnutý')
   const currentApplicationId = application.id
   const currentApplicationVersion = application.version
 
   async function saveStatus(status: ApplicationStatus) {
     setStatusError(null)
     try {
-      await changeApplicationStatus.mutateAsync({
+      const command = {
         applicationId: currentApplicationId,
         status,
         version: currentApplicationVersion,
-      })
+      }
+      if (canCorrectStatus) await correctApplicationStatus.mutateAsync(command)
+      else await changeApplicationStatus.mutateAsync(command)
       setIsAdvanceOpen(false)
       setIsRejectOpen(false)
       setIsStatusEditOpen(false)
@@ -452,7 +443,7 @@ export function StaffCandidateDetailPage() {
           >
             História stavu
           </Button>
-          {isAdmin && (
+          {canCorrectStatus && (
             <Button
               appearance="primary"
               size="small"
@@ -472,7 +463,7 @@ export function StaffCandidateDetailPage() {
               Opraviť stav
             </Button>
           )}
-          {!isAdmin && canChangeStatus && nextStatus && (
+          {!canCorrectStatus && canChangeStatus && nextStatus && (
               <Button
                 appearance="primary"
                 size="small"
@@ -493,7 +484,7 @@ export function StaffCandidateDetailPage() {
                 Posunúť ďalej
               </Button>
           )}
-          {!isAdmin && canChangeStatus && application.status !== 'prijatý' && application.status !== 'odmietnutý' && (
+          {!canCorrectStatus && allowedStatuses.includes('odmietnutý') && (
               <Button
                 appearance="secondary"
                 size="small"
@@ -667,7 +658,7 @@ export function StaffCandidateDetailPage() {
         />
       )}
 
-      {!isAdmin && canChangeStatus && isAdvanceOpen && statusTarget && (
+      {!canCorrectStatus && canChangeStatus && isAdvanceOpen && statusTarget && (
         <Dialog
           open={isAdvanceOpen}
           onOpenChange={(_, data) => {
@@ -746,7 +737,7 @@ export function StaffCandidateDetailPage() {
         </Dialog>
       )}
 
-      {!isAdmin && canChangeStatus && isRejectOpen && (
+      {!canCorrectStatus && allowedStatuses.includes('odmietnutý') && isRejectOpen && (
         <Dialog
           open={isRejectOpen}
           onOpenChange={(_, data) => {
@@ -813,11 +804,11 @@ export function StaffCandidateDetailPage() {
         </Dialog>
       )}
 
-      {isAdmin && isStatusEditOpen && (
+      {canCorrectStatus && isStatusEditOpen && (
         <Dialog
           open={isStatusEditOpen}
           onOpenChange={(_, data) => {
-            if (!data.open && !changeApplicationStatus.isPending) {
+            if (!data.open && !correctApplicationStatus.isPending) {
               setIsStatusEditOpen(false)
             }
           }}
@@ -853,7 +844,7 @@ export function StaffCandidateDetailPage() {
                         key={status}
                         appearance="secondary"
                         onClick={() => void saveStatus(status)}
-                        disabled={changeApplicationStatus.isPending}
+                        disabled={correctApplicationStatus.isPending}
                       >
                         {applicationStatusLabels[status]}
                       </Button>
