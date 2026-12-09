@@ -16,6 +16,7 @@ import {
   TabList,
   tokens,
 } from '@fluentui/react-components'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   ArrowDownloadRegular,
   ChevronLeftRegular,
@@ -28,10 +29,12 @@ import { renderAsync } from 'docx-preview'
 import {
   useAddApplicationDocument,
   useApplication,
+  useChangeApplicationStatus,
   useDeleteApplicationDocument,
   useFileDownloadUrl,
   useUpdateApplication,
   type ApplicationDetail,
+  type ApplicationStatus,
 } from '../../../features/recruitment/applications.ts'
 import { useManagedJobPost } from '../../../features/recruitment/managedJobPosts.ts'
 import { ApplicationStatusBadge } from '../../../features/recruitment/StatusBadge.tsx'
@@ -295,17 +298,37 @@ const docTypeLabels: Record<string, string> = {
   ine: 'Iné',
 }
 
+const nextApplicationStatus: Partial<Record<ApplicationStatus, ApplicationStatus>> = {
+  'nová žiadosť': 'predvýber',
+  predvýber: 'pohovor',
+  pohovor: 'ponuka',
+  ponuka: 'prijatý',
+}
+
+const applicationStatusLabels: Record<ApplicationStatus, string> = {
+  'nová žiadosť': 'Nová žiadosť',
+  predvýber: 'Predvýber',
+  pohovor: 'Pohovor',
+  ponuka: 'Ponuka',
+  prijatý: 'Prijatý',
+  odmietnutý: 'Odmietnutý',
+}
+
 export function StaffCandidateDetailPage() {
   const styles = useStyles()
   const { jobPostId = '', applicationId = '' } = useParams()
   const { data: application, error, isPending, refetch } = useApplication(applicationId)
   const { data: post } = useManagedJobPost(jobPostId)
   const { data: me } = useCurrentStaff()
+  const queryClient = useQueryClient()
+  const changeApplicationStatus = useChangeApplicationStatus()
   const [activeTab, setActiveTab] = useState<'info' | 'documents' | 'evaluations'>('info')
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isUploadOpen, setIsUploadOpen] = useState(false)
   const [isAdvanceOpen, setIsAdvanceOpen] = useState(false)
   const [isRejectOpen, setIsRejectOpen] = useState(false)
+  const [statusTarget, setStatusTarget] = useState<ApplicationStatus | null>(null)
+  const [statusError, setStatusError] = useState<string | null>(null)
 
   const back = (
     <Link className={styles.back} to={`/staff/jobs/${jobPostId}`}>
@@ -346,6 +369,41 @@ export function StaffCandidateDetailPage() {
     (Boolean(me?.roles.includes('Recruiter')) &&
       Boolean(post?.recruiterId) &&
       post?.recruiterId === me?.id)
+  const isAdmin = me?.roles.includes('Admin') ?? false
+  const isAssignedRecruiter =
+    Boolean(me?.roles.includes('Recruiter')) && post?.recruiterId === me?.id
+  const isAssignedHiringManager =
+    Boolean(me?.roles.includes('HiringManager')) && post?.hiringManagerId === me?.id
+  const canChangeStatus =
+    isAdmin ||
+    (isAssignedRecruiter && application.status === 'nová žiadosť') ||
+    (isAssignedHiringManager && application.status !== 'nová žiadosť')
+  const nextStatus = nextApplicationStatus[application.status]
+  const currentApplicationId = application.id
+  const currentApplicationVersion = application.version
+
+  async function saveStatus(status: ApplicationStatus) {
+    setStatusError(null)
+    try {
+      await changeApplicationStatus.mutateAsync({
+        applicationId: currentApplicationId,
+        status,
+        version: currentApplicationVersion,
+      })
+      setIsAdvanceOpen(false)
+      setIsRejectOpen(false)
+      setStatusTarget(null)
+      await Promise.all([
+        refetch(),
+        queryClient.invalidateQueries({
+          queryKey: ['recruitment', 'job-posts', jobPostId, 'applications'],
+        }),
+      ])
+    } catch (error) {
+      setStatusError(problemMessage(error as Error))
+      if (error instanceof ApiError && error.status === 409) void refetch()
+    }
+  }
 
   return (
     <div className={styles.page}>
@@ -374,7 +432,7 @@ export function StaffCandidateDetailPage() {
         <Tab value="evaluations">Hodnotenia</Tab>
       </TabList>
 
-      {canEdit && (
+      {(canEdit || canChangeStatus) && (
         <div
           style={{
             display: 'flex',
@@ -391,8 +449,7 @@ export function StaffCandidateDetailPage() {
           >
             História stavu
           </Button>
-          {application.status === 'nová žiadosť' && (
-            <>
+          {canChangeStatus && nextStatus && (
               <Button
                 appearance="primary"
                 size="small"
@@ -404,10 +461,16 @@ export function StaffCandidateDetailPage() {
                   padding: '5px 12px',
                   borderRadius: '6px',
                 }}
-                onClick={() => setIsAdvanceOpen(true)}
+                onClick={() => {
+                  setStatusError(null)
+                  setStatusTarget(nextStatus)
+                  setIsAdvanceOpen(true)
+                }}
               >
                 Posunúť ďalej
               </Button>
+          )}
+          {canChangeStatus && application.status !== 'prijatý' && application.status !== 'odmietnutý' && (
               <Button
                 appearance="secondary"
                 size="small"
@@ -419,11 +482,13 @@ export function StaffCandidateDetailPage() {
                   padding: '5px 12px',
                   borderRadius: '6px',
                 }}
-                onClick={() => setIsRejectOpen(true)}
+                onClick={() => {
+                  setStatusError(null)
+                  setIsRejectOpen(true)
+                }}
               >
                 Odmietnuť
               </Button>
-            </>
           )}
           <Button
             appearance="secondary"
@@ -568,6 +633,7 @@ export function StaffCandidateDetailPage() {
       {canEdit && isUploadOpen && (
         <UploadDocumentDialog
           applicationId={application.id}
+          documents={application.documents}
           open={isUploadOpen}
           onClose={() => setIsUploadOpen(false)}
           onSuccess={() => {
@@ -578,7 +644,7 @@ export function StaffCandidateDetailPage() {
         />
       )}
 
-      {canEdit && isAdvanceOpen && (
+      {canChangeStatus && isAdvanceOpen && statusTarget && (
         <Dialog
           open={isAdvanceOpen}
           onOpenChange={(_, data) => {
@@ -597,12 +663,15 @@ export function StaffCandidateDetailPage() {
                 Posunúť kandidáta
               </DialogTitle>
               <DialogContent style={{ display: 'grid', gap: '12px', padding: '20px 24px' }}>
+                {statusError && (
+                  <MessageBar intent="error"><MessageBarBody>{statusError}</MessageBarBody></MessageBar>
+                )}
                 <div style={{ display: 'grid', gap: '4px' }}>
                   <span style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>
                     Aktuálny stav
                   </span>
                   <span style={{ fontSize: '14px', color: '#475569' }}>
-                    Nová žiadosť
+                    {applicationStatusLabels[application.status]}
                   </span>
                 </div>
                 <div style={{ display: 'grid', gap: '4px' }}>
@@ -610,7 +679,7 @@ export function StaffCandidateDetailPage() {
                     Nasledujúci stav
                   </span>
                   <span style={{ fontSize: '15px', fontWeight: 700, color: '#0F172A' }}>
-                    Predvýber
+                    {applicationStatusLabels[statusTarget]}
                   </span>
                 </div>
               </DialogContent>
@@ -625,7 +694,11 @@ export function StaffCandidateDetailPage() {
                   appearance="secondary"
                   size="small"
                   style={{ padding: '2px 12px' }}
-                  onClick={() => setIsAdvanceOpen(false)}
+                  onClick={() => {
+                    setIsAdvanceOpen(false)
+                    setStatusTarget(null)
+                  }}
+                  disabled={changeApplicationStatus.isPending}
                 >
                   Zrušiť
                 </Button>
@@ -639,9 +712,10 @@ export function StaffCandidateDetailPage() {
                     fontWeight: 600,
                     padding: '2px 12px',
                   }}
-                  onClick={() => setIsAdvanceOpen(false)}
+                  onClick={() => void saveStatus(statusTarget)}
+                  disabled={changeApplicationStatus.isPending}
                 >
-                  Potvrdiť posun
+                  {changeApplicationStatus.isPending ? 'Ukladá sa…' : 'Potvrdiť posun'}
                 </Button>
               </DialogActions>
             </DialogBody>
@@ -649,7 +723,7 @@ export function StaffCandidateDetailPage() {
         </Dialog>
       )}
 
-      {canEdit && isRejectOpen && (
+      {canChangeStatus && isRejectOpen && (
         <Dialog
           open={isRejectOpen}
           onOpenChange={(_, data) => {
@@ -668,12 +742,15 @@ export function StaffCandidateDetailPage() {
                 Odmietnuť kandidáta?
               </DialogTitle>
               <DialogContent style={{ display: 'grid', gap: '12px', padding: '20px 24px' }}>
+                {statusError && (
+                  <MessageBar intent="error"><MessageBarBody>{statusError}</MessageBarBody></MessageBar>
+                )}
                 <p style={{ margin: 0, fontSize: '13px', color: '#64748B', lineHeight: 1.5 }}>
                   Kandidát sa vyradí z aktívneho náboru na túto pozíciu. Jeho profil a
                   história zostanú dostupné v sekcii Uzavretí.
                 </p>
                 <div style={{ fontSize: '14px', color: '#0F172A' }}>
-                  Nová žiadosť
+                  Aktuálny stav: {applicationStatusLabels[application.status]}
                 </div>
               </DialogContent>
               <DialogActions
@@ -688,6 +765,7 @@ export function StaffCandidateDetailPage() {
                   size="small"
                   style={{ padding: '2px 12px' }}
                   onClick={() => setIsRejectOpen(false)}
+                  disabled={changeApplicationStatus.isPending}
                 >
                   Zrušiť
                 </Button>
@@ -701,9 +779,10 @@ export function StaffCandidateDetailPage() {
                     fontWeight: 600,
                     padding: '2px 12px',
                   }}
-                  onClick={() => setIsRejectOpen(false)}
+                  onClick={() => void saveStatus('odmietnutý')}
+                  disabled={changeApplicationStatus.isPending}
                 >
-                  Potvrdiť odmietnutie
+                  {changeApplicationStatus.isPending ? 'Ukladá sa…' : 'Potvrdiť odmietnutie'}
                 </Button>
               </DialogActions>
             </DialogBody>
@@ -1163,12 +1242,14 @@ const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024
 
 function UploadDocumentDialog({
   applicationId,
+  documents,
   open,
   onClose,
   onSuccess,
   styles,
 }: {
   applicationId: string
+  documents: ApplicationDetail['documents']
   open: boolean
   onClose: () => void
   onSuccess: () => void
@@ -1179,6 +1260,28 @@ function UploadDocumentDialog({
   const [docType, setDocType] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [validationError, setValidationError] = useState<string | null>(null)
+  const documentCounts = {
+    cv: documents.filter((document) => ['životopis', 'cv'].includes(document.type)).length,
+    coverLetter: documents.filter((document) =>
+      ['motivačný list', 'motivačný_list', 'motivacny_list'].includes(document.type),
+    ).length,
+    other: documents.filter((document) =>
+      ['iné', 'ine', 'portfólio', 'portfolio'].includes(document.type),
+    ).length,
+  }
+
+  function validateDocumentType(type: string): string | null {
+    if (type === 'životopis' && documentCounts.cv >= 1) {
+      return 'Kandidát už má priradený životopis. Najskôr odstráňte existujúci dokument.'
+    }
+    if (type === 'motivačný list' && documentCounts.coverLetter >= 1) {
+      return 'Kandidát už má priradený motivačný list. Najskôr odstráňte existujúci dokument.'
+    }
+    if (type === 'iné' && documentCounts.other >= 3) {
+      return 'Kandidát už má priradené 3 iné dokumenty. Najskôr niektorý odstráňte.'
+    }
+    return null
+  }
 
   function validateFile(file: File): string | null {
     const lowerName = file.name.toLowerCase()
@@ -1214,6 +1317,11 @@ function UploadDocumentDialog({
     setValidationError(null)
     if (!docType) {
       setValidationError('Vyberte typ dokumentu.')
+      return
+    }
+    const typeError = validateDocumentType(docType)
+    if (typeError) {
+      setValidationError(typeError)
       return
     }
     if (!selectedFile) {
@@ -1285,10 +1393,15 @@ function UploadDocumentDialog({
                 }}
               >
                 <option value="">Vyberte typ dokumentu</option>
-                <option value="životopis">Životopis (CV)</option>
-                <option value="motivačný_list">Motivačný list</option>
-                <option value="portfólio">Portfólio</option>
-                <option value="iné">Iný dokument</option>
+                <option value="životopis" disabled={documentCounts.cv >= 1}>
+                  Životopis (CV){documentCounts.cv >= 1 ? ' · limit dosiahnutý' : ''}
+                </option>
+                <option value="motivačný list" disabled={documentCounts.coverLetter >= 1}>
+                  Motivačný list{documentCounts.coverLetter >= 1 ? ' · limit dosiahnutý' : ''}
+                </option>
+                <option value="iné" disabled={documentCounts.other >= 3}>
+                  Iný dokument (napr. portfólio) · {documentCounts.other}/3
+                </option>
               </select>
             </div>
 

@@ -210,6 +210,36 @@ export interface UpdatedApplication {
   version: number
 }
 
+/** `PUT /api/v1/recruitment/applications/{applicationId}/status`. */
+export function useChangeApplicationStatus() {
+  const auth = useStaffAuth()
+
+  return useCommand(
+    async (
+      {
+        applicationId,
+        status,
+        version,
+      }: { applicationId: string; status: ApplicationStatus; version: number },
+      idempotencyKey,
+    ) => {
+      const accessToken = await getAccessToken(auth)
+      return request<{ id: string; status: ApplicationStatus; version: number }>(
+        `/api/v1/recruitment/applications/${encodeURIComponent(applicationId)}/status`,
+        {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ status, version }),
+          idempotencyKey,
+        },
+      )
+    },
+  )
+}
+
 /** `PUT /api/v1/recruitment/applications/{applicationId}`: update a candidate's details. */
 export function useUpdateApplication() {
   const auth = useStaffAuth()
@@ -295,6 +325,7 @@ export function useAddApplicationDocument() {
           contentType,
           sizeBytes: file.size,
         }),
+        idempotencyKey,
       })
 
       const putResponse = await fetch(intent.uploadUrl, {
