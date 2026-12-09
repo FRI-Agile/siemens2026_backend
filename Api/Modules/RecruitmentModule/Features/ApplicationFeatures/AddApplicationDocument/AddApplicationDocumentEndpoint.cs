@@ -12,7 +12,7 @@ namespace RecruitmentModule.Features.ApplicationFeatures.AddApplicationDocument;
 /// <summary>
 /// <c>POST /api/v1/recruitment/applications/{applicationId}/documents</c>: a recruiter attaches a document to a candidate
 /// on a post assigned to them, an administrator to one on any post (<see cref="JobPostAccess.Recruitable"/>); any other
-/// candidate answers <c>404</c>. Hiring managers only read candidates, so the policy turns them away with <c>403</c>. A
+/// candidate answers <c>404</c>. Hiring managers do not edit candidates, so the policy turns them away with <c>403</c>. A
 /// file that fails the type or size check is <c>400</c> on <c>fileId</c>; a second CV or cover letter, or a fourth other
 /// document, is <c>409</c>.
 /// </summary>

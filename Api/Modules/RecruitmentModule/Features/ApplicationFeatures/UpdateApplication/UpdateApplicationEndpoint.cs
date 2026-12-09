@@ -12,7 +12,7 @@ namespace RecruitmentModule.Features.ApplicationFeatures.UpdateApplication;
 /// <summary>
 /// <c>PUT /api/v1/recruitment/applications/{applicationId}</c>: a recruiter corrects a candidate's name, e-mail or phone
 /// on a post assigned to them, an administrator on any post (<see cref="JobPostAccess.Recruitable"/>); any other
-/// candidate answers <c>404</c>. Hiring managers only read candidates, so the policy turns them away with <c>403</c>.
+/// candidate answers <c>404</c>. Hiring managers do not edit candidates, so the policy turns them away with <c>403</c>.
 /// </summary>
 internal sealed class UpdateApplicationEndpoint : IEndpoint
 {

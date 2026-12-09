@@ -13,6 +13,7 @@ and the module refers to them by their object id (`oid`).
 | [`job_post`](#job_post) | A position the company is hiring for: a draft, published or closed | **Documented** |
 | [`application`](#application) | One person's application to one job post: who applied, and where it is in the hiring pipeline | **Documented** |
 | [`application_document`](#application_document) | A file submitted with an application (CV, cover letter, …): its type and its `files.file` | **Documented** |
+| [`application_status_history`](#application_status_history) | Every move of an application between two states: when, and who made it, by name and role | **Documented** |
 | [`outbox_message`](#outbox_message) | The module's transactional outbox | **Documented** |
 
 The DDL is in `configs/postgres/init/01-create-db.sql` ([ADR-D002](../decision-log.md#adr-d002--the-schema-is-an-init-ddl-script-until-production));
@@ -244,8 +245,16 @@ copy is `ApplicationStatuses` in `RecruitmentVocabulary.cs`; change both togethe
   same `Idempotency-Key` and gets the first response replayed instead. Two submissions racing each other meet on
   `uq_application_job_post_id_email`, and the loser is answered the same `409`.
 - **Status moves `nová žiadosť → predvýber → pohovor → ponuka → prijatý`, and `odmietnutý` from any step before
-  `prijatý`.** Staff move it, carrying the `version` they read ([optimistic locking](../conventions.md#optimistic-locking-version)). The
-  application enforces the moves; the table only guards the value set.
+  `prijatý`.** Staff move it (`ChangeApplicationStatus`, `PUT /applications/{id}/status`, body `status` and
+  `version`), carrying the `version` they read ([optimistic locking](../conventions.md#optimistic-locking-version)).
+  `ApplicationStatusMachine` holds the moves and who may make each
+  ([roles-permissions.md §4](../../architecture/roles-permissions.md#4-candidate-status)): the post's recruiter only
+  screens (`nová žiadosť` → `predvýber` or `odmietnutý`), its hiring manager makes every later move, rejection
+  included, and an administrator any move; the table only guards the value set. Any staff role passes the `staff`
+  policy; a candidate outside the caller's reach, or in `nová žiadosť` for a hiring manager, is `404`, a move that is
+  not the caller's on this post `403`, and a move that does not exist (a final state, a skipped step, a step back, the
+  same state) or a stale `version` `409`. The caller goes to `updated_by`, and the move to
+  [`application_status_history`](#application_status_history) in the same transaction.
 - **The job post detail lists its applications** (`ListApplications`) — first name, last name, e-mail, phone, status
   and `is_manual` — by
   `job_post_id`, with no join; the position column is the post's own title. Newest or oldest first, by
@@ -391,6 +400,79 @@ copy is `ApplicationDocumentTypes` in `RecruitmentVocabulary.cs`; change both to
   outbox row's actor. The row still has no `updated_by` ([ADR-D008](../decision-log.md#adr-d008--rows-an-anonymous-applicant-creates-have-no-created_by)).
 - **Deletes the outbox cannot see.** Deleting an `application` cascades to these rows in the database. That feature
   reads the rows' `file_id`s first and publishes `files_released` in the same transaction.
+
+## `application_status_history`
+
+> Every move of an application between two states (*história stavu*): from which state to which, when, and who made
+> it — their name and the role (*pozícia*) they made it in, as they were at the time.
+
+**Audit:** insert-only — `created_at` and `created_by` only, no `updated_at`, `updated_by`, `version` or audit trigger · **Soft delete:** no
+
+**Columns**
+
+| Column | Type | Key | Null | Default | Description |
+| ------ | ---- | --- | ---- | ------- | ----------- |
+| `id` | `UUID` | PK | NO | `uuidv7()` | App-assigned v7 GUID |
+| `application_id` | `UUID` | FK | NO |  | The application that moved |
+| `from_status` | `TEXT` |  | NO |  | The state it left — the `application.status` value set |
+| `to_status` | `TEXT` |  | NO |  | The state it entered — the `application.status` value set |
+| `created_at` | `TIMESTAMPTZ` |  | NO | `now()` | When the move was made; the same `now()` as the application's `updated_at` |
+| `created_by` | `UUID` |  | NO |  | Entra `oid` of the staff member who made the move (logical, no FK) |
+| `created_by_name` | `TEXT` |  | NO |  | Their display name at the time, from the token's `name` claim |
+| `created_by_role` | `TEXT` |  | NO |  | The app role they made the move in — see CHECK |
+
+**Value sets**
+
+| Column | Value | Meaning |
+| ------ | ----- | ------- |
+| `from_status`, `to_status` | as `application.status` | Copied from `ApplicationStatuses` |
+| `created_by_role` | `Admin` | Moved as an administrator |
+| `created_by_role` | `HiringManager` | Moved as the post's hiring manager |
+| `created_by_role` | `Recruiter` | Moved as the post's recruiter |
+
+`created_by_role` holds the Entra app role values (`StaffRoles`), not Slovak codes: they are the token's own values, and
+the client shows them in Slovak.
+
+**Foreign keys**
+
+| Column | References | On delete | Notes |
+| ------ | ---------- | --------- | ----- |
+| `application_id` | `recruitment.application(id)` | `CASCADE` | The history means nothing without its application |
+
+**Constraints**
+
+| Name | Type | Definition | Purpose |
+| ---- | ---- | ---------- | ------- |
+| `application_status_history_from_status_valid` | CHECK | `from_status IN ('nová žiadosť','predvýber','pohovor','ponuka','prijatý','odmietnutý')` | Guards the value set |
+| `application_status_history_to_status_valid` | CHECK | `to_status IN ('nová žiadosť','predvýber','pohovor','ponuka','prijatý','odmietnutý')` | Guards the value set |
+| `application_status_history_status_changes` | CHECK | `from_status <> to_status` | A move changes the state |
+| `application_status_history_created_by_name_valid` | CHECK | `btrim(created_by_name) <> ''` | Every move names someone |
+| `application_status_history_created_by_role_valid` | CHECK | `created_by_role IN ('Admin','HiringManager','Recruiter')` | Guards the value set |
+
+**Indexes**
+
+| Name | Columns | Type | Purpose |
+| ---- | ------- | ---- | ------- |
+| *(PK)* | `(id)` | btree | Lookup by id |
+| `idx_application_status_history_application_id_created_at` | `(application_id, created_at, id)` | btree | An application's history oldest first, without a sort; the FK's index for the cascade |
+
+**Notes**
+
+- **Written only with a move.** `ChangeApplicationStatus` inserts the row in the same save as the
+  `application.status` update, so a move rejected for a stale `version` writes no history, and every history row
+  matches a move that happened. Rows are never updated or deleted, except by the cascade with their application.
+- **Which moves are allowed, and by whom,** is `ApplicationStatusMachine`'s
+  ([roles-permissions.md §4](../../architecture/roles-permissions.md#4-candidate-status)); the table does not check
+  that a row is a valid move, only that it changes the state.
+- **The name and the role are a copy** ([ADR-D012](../decision-log.md#adr-d012--a-status-history-copies-the-actors-name-and-role)).
+  `created_by_name` is the token's `name` claim (else the sign-in name), `created_by_role` the role the move was made
+  in: `Admin` for an administrator, otherwise the post's `HiringManager` or `Recruiter`, whichever the move belongs to.
+- **The creation of an application is not a move**, so a candidate who has not moved has no rows; the client shows
+  *Zatiaľ bez zmien stavu*.
+- **Who reads it** (`GetApplicationStatusHistory`, `GET /applications/{id}/status-history`): a hiring manager on the
+  posts they are the hiring manager of, an administrator on any post (`JobPostAccess.Manageable`, behind the
+  `staff-hiring-manager` policy); a recruiter is `403`. A candidate outside the caller's reach, or in `nová žiadosť`
+  for a hiring manager, is `404`. The answer carries the application's current `status` and its moves oldest first.
 
 ## `outbox_message`
 

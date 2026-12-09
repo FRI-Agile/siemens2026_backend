@@ -234,7 +234,9 @@ CREATE TRIGGER trg_job_post_set_audit
 -- every manual row and on no submitted one (ADR-D011). Its documents are attached afterwards, not with the row.
 --
 -- Staff move it through the hiring pipeline: `nová žiadosť -> predvýber -> pohovor -> ponuka -> prijatý`, and
--- `odmietnutý` from any step before `prijatý`. The codes are the Slovak terms as written (ADR-D009).
+-- `odmietnutý` from any step before `prijatý`; the application's ApplicationStatusMachine decides each move and who may
+-- make it, and every move is written to `application_status_history`. The codes are the Slovak terms as written
+-- (ADR-D009).
 --
 -- `display_name` is generated from the two name parts, so the name search has one column to index and match
 -- ("Martin Kaš…" as well as "Kašuba"). `phone_number` is E.164 (`+421905123456`) and optional on the form.
@@ -315,6 +317,38 @@ CREATE UNIQUE INDEX uq_application_document_application_id_type
 CREATE TRIGGER trg_application_document_set_audit
     BEFORE UPDATE ON recruitment.application_document
     FOR EACH ROW EXECUTE FUNCTION recruitment.set_audit_fields();
+
+-- application_status_history  (every move of an application between two states; história stavu)
+-- One row per move: from which state to which, when (`created_at`), and who made it — their Entra oid, and their name
+-- and role (pozícia) as they were at the time, copied from the token. Staff accounts live in Entra, not here, so a
+-- copy is what keeps the history readable and unchanged when someone is renamed or changes role (ADR-D012). Written
+-- with the move, in the same transaction as the status update, and never changed: insert-only, so no `updated_at`,
+-- `updated_by`, `version` or audit trigger. The codes are the Slovak terms as written (ADR-D009).
+--
+-- It goes with its application, so CASCADE.
+CREATE TABLE recruitment.application_status_history (
+    id               UUID         PRIMARY KEY DEFAULT uuidv7(),
+    application_id   UUID         NOT NULL,
+    from_status      TEXT         NOT NULL,
+    to_status        TEXT         NOT NULL,
+    created_at       TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    created_by       UUID         NOT NULL,  -- Entra oid of the staff member who made the move; logical, no FK
+    created_by_name  TEXT         NOT NULL,  -- their display name at the time
+    created_by_role  TEXT         NOT NULL,  -- the app role they made the move in: Admin / HiringManager / Recruiter
+    CONSTRAINT application_status_history_application_fk
+        FOREIGN KEY (application_id) REFERENCES recruitment.application (id) ON DELETE CASCADE,
+    CONSTRAINT application_status_history_from_status_valid CHECK (from_status IN (
+        'nová žiadosť', 'predvýber', 'pohovor', 'ponuka', 'prijatý', 'odmietnutý')),
+    CONSTRAINT application_status_history_to_status_valid CHECK (to_status IN (
+        'nová žiadosť', 'predvýber', 'pohovor', 'ponuka', 'prijatý', 'odmietnutý')),
+    CONSTRAINT application_status_history_status_changes CHECK (from_status <> to_status),
+    CONSTRAINT application_status_history_created_by_name_valid CHECK (btrim(created_by_name) <> ''),
+    CONSTRAINT application_status_history_created_by_role_valid
+        CHECK (created_by_role IN ('Admin', 'HiringManager', 'Recruiter'))
+);
+-- An application's history in order, oldest first; also the FK's index for the cascade from application.
+CREATE INDEX idx_application_status_history_application_id_created_at
+    ON recruitment.application_status_history (application_id, created_at, id);
 
 -- outbox_message  (the module's transactional outbox; conventions.md § Outbox pattern)
 -- One row per captured change of a tracked entity (today `application_document`) and per published event, written in

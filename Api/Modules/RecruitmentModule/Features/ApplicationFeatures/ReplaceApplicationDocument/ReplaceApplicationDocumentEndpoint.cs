@@ -12,7 +12,7 @@ namespace RecruitmentModule.Features.ApplicationFeatures.ReplaceApplicationDocum
 /// <summary>
 /// <c>PUT /api/v1/recruitment/applications/{applicationId}/documents/{documentId}</c>: a recruiter replaces the file of a
 /// document of a candidate on a post assigned to them, an administrator on any post
-/// (<see cref="JobPostAccess.Recruitable"/>); any other document answers <c>404</c>. Hiring managers only read
+/// (<see cref="JobPostAccess.Recruitable"/>); any other document answers <c>404</c>. Hiring managers do not edit
 /// candidates, so the policy turns them away with <c>403</c>. A file that fails the type or size check is <c>400</c> on
 /// <c>fileId</c>, and the document keeps its current file.
 /// </summary>

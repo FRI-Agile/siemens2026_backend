@@ -57,8 +57,27 @@ public sealed record JobPostAccess(Guid StaffId, bool All, bool Assigned, bool M
     public bool SeesNewApplicationsOf(Guid recruiterId) => All || (Assigned && recruiterId == StaffId);
 
     /// <summary>
+    /// The roles this access acts in on one post, for <c>ApplicationStatusMachine</c>: <c>Admin</c> on every post,
+    /// <c>Recruiter</c> where the caller is the post's recruiter, <c>HiringManager</c> where they are its hiring manager.
+    /// A role held but not on this post does not count, so a recruiter cannot move another recruiter's candidate.
+    /// </summary>
+    /// <param name="recruiterId">The post's <see cref="JobPost.RecruiterId"/>.</param>
+    /// <param name="hiringManagerId">The post's <see cref="JobPost.HiringManagerId"/>.</param>
+    public IReadOnlyCollection<string> RolesOn(Guid recruiterId, Guid hiringManagerId)
+    {
+        List<string> roles = [];
+        if (All)
+            roles.Add(StaffRoles.Admin);
+        if (Assigned && recruiterId == StaffId)
+            roles.Add(StaffRoles.Recruiter);
+        if (Managed && hiringManagerId == StaffId)
+            roles.Add(StaffRoles.HiringManager);
+        return roles;
+    }
+
+    /// <summary>
     /// The posts in <paramref name="posts"/> whose candidates this access may create and change: an administrator every
-    /// post, a recruiter the posts assigned to them; none for a hiring manager, who only reads candidates.
+    /// post, a recruiter the posts assigned to them; none for a hiring manager, who only moves them (ApplicationStatusMachine).
     /// </summary>
     /// <param name="posts">The posts to narrow.</param>
     public IQueryable<JobPost> Recruitable(IQueryable<JobPost> posts) => (All, Assigned) switch

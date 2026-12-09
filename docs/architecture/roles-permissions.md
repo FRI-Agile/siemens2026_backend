@@ -1,6 +1,6 @@
 # Staff Roles & Permissions
 
-**Scope:** What each staff role in HealthyHires may do: job posts, candidates (applications), candidate status changes and staff accounts. It is the target model; [§7](#7-implementation-status) lists where the code does not match it yet.
+**Scope:** What each staff role in HealthyHires may do: job posts, candidates (applications), candidate status changes and their history, and staff accounts. It is the target model; [§7](#7-implementation-status) lists where the code does not match it yet.
 
 **Out of scope:**
 
@@ -12,8 +12,8 @@
 | Role | App role (value) | Who | In one sentence |
 | ---- | ---------------- | --- | --------------- |
 | **Admin** | `Admin` | Administrators (*administrátori*) | Can do everything below, on every job post and candidate. |
-| **Hiring manager** | `HiringManager` | Hiring managers (*prijímajúci manažéri*), for whose team a position is filled | Creates and manages their own job posts and assigns a recruiter to them; only reads the candidates. |
-| **Recruiter** | `Recruiter` | Recruiters (*náboroví pracovníci*), who run the hiring process | Works the candidates of the job posts they are assigned to; only reads the posts. |
+| **Hiring manager** | `HiringManager` | Hiring managers (*prijímajúci manažéri*), for whose team a position is filled | Creates and manages their own job posts and assigns a recruiter to them; moves their candidates from `predvýber` on and reads their status history. |
+| **Recruiter** | `Recruiter` | Recruiters (*náboroví pracovníci*), who run the hiring process | Works the candidates of the job posts they are assigned to and screens new ones (`nová žiadosť`); only reads the posts. |
 
 A user can hold more than one role; their permissions are then the union of the roles' permissions.
 
@@ -62,14 +62,16 @@ A candidate is one application to one job post ([`recruitment.application`](../d
 | Attach a document to a candidate (one CV, one cover letter, up to 3 others) | ✅ | ❌ | ✅ |
 | Delete a candidate's document (the client asks the user to confirm first) | ✅ | ❌ | ✅ |
 | Replace a candidate's document with a newer file | ✅ | ❌ | ✅ |
-| Change a candidate's status | ✅ | ❌ | ⚠️ partly, see [§4](#4-candidate-status) |
-| Reject a candidate (`odmietnutý`) | ✅ | ❌ | ✅ |
+| Change a candidate's status | ✅ | ⚠️ from `predvýber` on, see [§4](#4-candidate-status) | ⚠️ only from `nová žiadosť`, see [§4](#4-candidate-status) |
+| Reject a candidate (`odmietnutý`) | ✅ | ⚠️ from `predvýber` on | ⚠️ only from `nová žiadosť` |
+| See a candidate's status history | ✅ | ✅ own posts | ❌ |
 
 **Rules**
 
 - **The hiring manager never sees `nová žiadosť`.** A new application is first looked at by the recruiter, who either moves it to `predvýber` or rejects it. Only from `predvýber` on is it shown to the hiring manager, in the list, in the detail and in any counts.
 - **A manually created candidate starts in `nová žiadosť`**, like a submitted application, and goes through the recruiter's `predvýber` in the same way.
-- **The hiring manager only reads.** They cannot create, update, move or reject a candidate.
+- **The recruiter screens, the hiring manager decides.** The recruiter only moves a new candidate on (`predvýber`) or rejects it; every later move, rejection included, is the hiring manager's (or an administrator's). The hiring manager does not create or update a candidate, nor touch their documents.
+- **The status history is for the deciders.** Only the hiring manager (on their own posts) and an administrator read it; the recruiter does not ([§4](#4-candidate-status)).
 
 ## 4. Candidate status
 
@@ -85,12 +87,50 @@ Source: [application-status.plantuml](../diagrams/api/application-status.plantum
 | ---- | -- | :---: | :------------: | :-------: |
 | — (new) | `nová žiadosť` | ✅ manual create | ❌ | ✅ manual create |
 | `nová žiadosť` | `predvýber` | ✅ | ❌ | ✅ |
-| `predvýber` | `pohovor` | ✅ | ❌ | ❓ TBD |
-| `pohovor` | `ponuka` | ✅ | ❌ | ❓ TBD |
-| `ponuka` | `prijatý` | ✅ | ❌ | ❓ TBD |
-| `nová žiadosť`, `predvýber`, `pohovor` or `ponuka` | `odmietnutý` | ✅ | ❌ | ✅ |
+| `nová žiadosť` | `odmietnutý` | ✅ | ❌ | ✅ |
+| `predvýber` | `pohovor` | ✅ | ✅ | ❌ |
+| `pohovor` | `ponuka` | ✅ | ✅ | ❌ |
+| `ponuka` | `prijatý` | ✅ | ✅ | ❌ |
+| `predvýber`, `pohovor` or `ponuka` | `odmietnutý` | ✅ | ✅ | ❌ |
 
-`prijatý` and `odmietnutý` are final: a hired candidate cannot be rejected. No other move (skipping a state, going back, leaving `odmietnutý`) is allowed. Every move carries the `version` the caller read ([optimistic locking](../db/conventions.md#optimistic-locking-version)).
+**Rules**
+
+- **The recruiter only screens.** From `nová žiadosť` they move a candidate to `predvýber` or reject it, and nothing
+  else: once a candidate is in `predvýber`, the recruiter can no longer move or reject it.
+- **The hiring manager takes over from `predvýber`.** They never see `nová žiadosť` ([§3](#3-candidates)), so they
+  neither screen nor reject a new candidate; every move after it, and the rejection from any of those states, is
+  theirs.
+- **`prijatý` and `odmietnutý` are final**: a hired candidate cannot be rejected. No other move (skipping a state, going
+  back, leaving `odmietnutý`, "moving" to the state the candidate is already in) is allowed: such a request is `409`.
+  A move that exists but is not the caller's (a recruiter moving `predvýber → pohovor`) is `403`.
+- **Every move carries the `version` the caller read** ([optimistic locking](../db/conventions.md#optimistic-locking-version)).
+- **The rules are one class**, `ApplicationStatusMachine` (Recruitment module, `Domain`): the table above is its
+  transition table, and the endpoint only asks it whether the caller, in the roles they hold *on this post*, may make
+  the move. Someone who is an administrator moves as `Admin`; otherwise as the post's hiring manager or its recruiter,
+  whichever the move belongs to.
+
+### Status history
+
+Every move is recorded in the candidate's status history
+([`recruitment.application_status_history`](../db/modules/recruitment.md#application_status_history)), oldest first:
+
+| What | Example |
+| ---- | ------- |
+| From which state to which | `predvýber → pohovor` |
+| When, date and time | `20. 11. 2026 · 11:30` |
+| Who made it: their name | `Peter Kováč` |
+| …and the role (*pozícia*) they made it in | `HiringManager` |
+
+The name and the role are stored as they were at the time of the move, so the history does not change when the staff
+member is renamed or changes role in Entra. A candidate who has not moved yet has an empty history (*Zatiaľ bez zmien
+stavu*).
+
+| Action | Admin | Hiring manager | Recruiter |
+| ------ | :---: | :------------: | :-------: |
+| Read a candidate's status history (`GET /applications/{id}/status-history`) | ✅ all | ✅ own posts | ❌ |
+
+A candidate the hiring manager may not see (one in `nová žiadosť`, another manager's post) answers `404`, as in the
+detail.
 
 ## 5. Staff accounts and pickers
 
@@ -109,19 +149,23 @@ The endpoints enforce the role with the `staff-*` policies ([iam.md §2.3](iam.m
 
 | Policy | Admitted roles | Used for |
 | ------ | -------------- | -------- |
-| `staff` | Recruiter, Hiring manager, Admin | Reading posts and candidates within reach |
-| `staff-recruiter` | Recruiter, Admin | Creating and updating candidates, moving and rejecting them, attaching, replacing and deleting their documents |
-| `staff-hiring-manager` | Hiring manager, Admin | Creating, editing, closing and reopening posts; the recruiter picker |
+| `staff` | Recruiter, Hiring manager, Admin | Reading posts and candidates within reach; moving and rejecting candidates, where `ApplicationStatusMachine` decides per move ([§4](#4-candidate-status)) |
+| `staff-recruiter` | Recruiter, Admin | Creating and updating candidates, attaching, replacing and deleting their documents |
+| `staff-hiring-manager` | Hiring manager, Admin | Creating, editing, closing and reopening posts; the recruiter picker; a candidate's status history |
 | `staff-admin` | Admin | Staff accounts; the hiring-manager picker |
 
 ## 7. Implementation status
 
-Where the code (Recruitment module) differs from the model above:
+The Recruitment module implements the model above; there is no known difference.
 
-| Area | Model | Code today |
-| ---- | ----- | ---------- |
-| Candidate status change | [§4](#4-candidate-status) | Not implemented |
+| Area | Model | Code |
+| ---- | ----- | ---- |
+| Candidate status change | [§4](#4-candidate-status) | `PUT /applications/{id}/status` (`ChangeApplicationStatus`), rules in `ApplicationStatusMachine` |
+| Candidate status history | [§4](#status-history) | `GET /applications/{id}/status-history` (`GetApplicationStatusHistory`) |
 
 ## 8. Open questions
 
-- [ ] May a recruiter move a candidate past `predvýber` (to `pohovor`, `ponuka`, `prijatý`), or only an administrator? If not the recruiter, should the hiring manager do it, given that they otherwise only read candidates?
+None at present. Settled:
+
+- [x] *May a recruiter move a candidate past `predvýber`?* No: the recruiter only screens `nová žiadosť` (to
+  `predvýber` or `odmietnutý`); every later move, rejection included, is the hiring manager's or an administrator's.

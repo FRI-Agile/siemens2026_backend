@@ -222,3 +222,23 @@ it then goes through the pipeline like a submitted application.
 - It starts in `nová žiadosť`, like a submitted application, and carries no documents when created: they are attached
   afterwards, as a separate step.
 
+---
+
+## ADR-D012 — A status history copies the actor's name and role
+
+**Date:** 2026-12-09 · **Status:** accepted
+
+Every move of a candidate between two states is shown to the hiring manager and the administrator as a history: from
+which state to which, when, and who made it, by name and by role (*pozícia*). Staff accounts live in Entra, not in the
+database (ADR-D004), so the row could hold only the object id and have the name and role looked up on every read.
+
+- `recruitment.application_status_history` keeps one row per move, insert-only (`created_at`, `created_by`, no
+  `updated_*`, `version` or audit trigger), written in the same transaction as the `application.status` update.
+- Next to `created_by` it copies `created_by_name` (the token's `name`) and `created_by_role` (the app role the move was
+  made in). The history then reads without a Graph call per row, and it records the move as it was: renaming a staff
+  member, changing their role or deleting their account in Entra does not rewrite who moved a candidate.
+- The cost is that a later correction of someone's name does not reach their past moves; for a record of who did what,
+  that is the wanted behaviour.
+- `created_by_role` holds the Entra app role values (`Admin`, `HiringManager`, `Recruiter`) rather than Slovak codes
+  (an exception to ADR-D009): they are what the token carries and what `StaffRoles` names.
+

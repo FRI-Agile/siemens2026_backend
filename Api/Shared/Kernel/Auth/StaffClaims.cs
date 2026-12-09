@@ -42,4 +42,15 @@ public static class StaffClaims
             ? id
             : throw new InvalidOperationException(
                 "The caller has no object id, GetStaffId is only valid on an endpoint behind a staff policy.");
+
+    /// <summary>
+    /// The signed-in staff user's display name, to record next to their id where a person must read who did something
+    /// (e.g. a candidate's status history): <see cref="Name"/>, else the sign-in name, else the object id. For display
+    /// only, never for authorization.
+    /// </summary>
+    /// <param name="user">The endpoint's <see cref="ClaimsPrincipal"/>, behind a staff policy.</param>
+    public static string GetStaffDisplayName(this ClaimsPrincipal user) =>
+        new[] { user.FindFirstValue(Name), user.FindFirstValue(PreferredUsername), user.FindFirstValue(UniqueName) }
+            .FirstOrDefault(static n => !string.IsNullOrWhiteSpace(n))?.Trim()
+        ?? user.GetStaffId().ToString();
 }

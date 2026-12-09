@@ -12,7 +12,7 @@ namespace RecruitmentModule.Features.ApplicationFeatures.CreateManualApplication
 /// <summary>
 /// <c>POST /api/v1/recruitment/applications</c>: a recruiter adds a candidate by hand to a published job post assigned to
 /// them, an administrator to any published post (<see cref="JobPostAccess.Recruitable"/>); any other post answers
-/// <c>404</c>. Hiring managers only read candidates, so the policy turns them away with <c>403</c>.
+/// <c>404</c>. Hiring managers do not edit candidates, so the policy turns them away with <c>403</c>.
 /// </summary>
 internal sealed class CreateManualApplicationEndpoint : IEndpoint
 {

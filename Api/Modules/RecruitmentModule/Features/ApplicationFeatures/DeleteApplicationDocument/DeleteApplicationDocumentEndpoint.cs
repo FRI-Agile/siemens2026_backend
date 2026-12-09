@@ -12,7 +12,7 @@ namespace RecruitmentModule.Features.ApplicationFeatures.DeleteApplicationDocume
 /// <summary>
 /// <c>DELETE /api/v1/recruitment/applications/{applicationId}/documents/{documentId}</c>: a recruiter deletes a document
 /// of a candidate on a post assigned to them, an administrator on any post (<see cref="JobPostAccess.Recruitable"/>); any
-/// other document answers <c>404</c>. Hiring managers only read candidates, so the policy turns them away with
+/// other document answers <c>404</c>. Hiring managers do not edit candidates, so the policy turns them away with
 /// <c>403</c>. The delete cannot be undone, so the client must ask the user to confirm before it calls this.
 /// </summary>
 internal sealed class DeleteApplicationDocumentEndpoint : IEndpoint

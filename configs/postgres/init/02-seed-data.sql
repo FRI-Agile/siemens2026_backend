@@ -160,3 +160,30 @@ FROM (VALUES
         ('Vývojár softvéru (.NET)', 'Ján',      'Mikloš',      'jan.miklos@outlook.com',       '+420602303404', 'nová žiadosť', now() - interval '14 hours')
      ) AS a (title, first_name, last_name, email, phone_number, status, created_at)
 JOIN recruitment.job_post p ON p.title = a.title;
+
+-- ---------------------------------------------------------------------------
+-- recruitment.application_status_history
+-- The moves that brought each seeded application to its status, so the status history (história stavu) has something
+-- to show: the test recruiter screens (nová žiadosť -> predvýber), the test hiring manager decides every later move,
+-- rejection included (roles-permissions.md §4). The names are the ones the moves would have copied from the token.
+-- ---------------------------------------------------------------------------
+INSERT INTO recruitment.application_status_history
+    (application_id, from_status, to_status, created_at, created_by, created_by_name, created_by_role)
+SELECT a.id, h.from_status, h.to_status, a.created_at + h.after, h.created_by::uuid, h.created_by_name, h.created_by_role
+FROM (VALUES
+        ('Elektrotechnik údržby',   'zuzana.stefanikova@gmail.com', 'nová žiadosť', 'predvýber',  interval '1 hour',  '69c7595a-edbe-475d-9d8b-5ce9b4dec1b2', 'Testovací náborový pracovník',  'Recruiter'),
+        ('Elektrotechnik údržby',   'peter.hudak@azet.sk',          'nová žiadosť', 'predvýber',  interval '1 hour',  '69c7595a-edbe-475d-9d8b-5ce9b4dec1b2', 'Testovací náborový pracovník',  'Recruiter'),
+        ('Elektrotechnik údržby',   'peter.hudak@azet.sk',          'predvýber',    'pohovor',    interval '3 hours', '1eed7624-bc53-4fcb-91e1-383487482581', 'Testovací prijímajúci manažér', 'HiringManager'),
+        ('Elektrotechnik údržby',   'lucia.durisova@centrum.sk',    'nová žiadosť', 'predvýber',  interval '1 hour',  '69c7595a-edbe-475d-9d8b-5ce9b4dec1b2', 'Testovací náborový pracovník',  'Recruiter'),
+        ('Elektrotechnik údržby',   'lucia.durisova@centrum.sk',    'predvýber',    'pohovor',    interval '3 hours', '1eed7624-bc53-4fcb-91e1-383487482581', 'Testovací prijímajúci manažér', 'HiringManager'),
+        ('Elektrotechnik údržby',   'lucia.durisova@centrum.sk',    'pohovor',      'ponuka',     interval '6 hours', '1eed7624-bc53-4fcb-91e1-383487482581', 'Testovací prijímajúci manažér', 'HiringManager'),
+        ('Elektrotechnik údržby',   'tomas.gresak@post.sk',         'nová žiadosť', 'predvýber',  interval '1 hour',  '69c7595a-edbe-475d-9d8b-5ce9b4dec1b2', 'Testovací náborový pracovník',  'Recruiter'),
+        ('Elektrotechnik údržby',   'tomas.gresak@post.sk',         'predvýber',    'pohovor',    interval '3 hours', '1eed7624-bc53-4fcb-91e1-383487482581', 'Testovací prijímajúci manažér', 'HiringManager'),
+        ('Elektrotechnik údržby',   'tomas.gresak@post.sk',         'pohovor',      'ponuka',     interval '6 hours', '1eed7624-bc53-4fcb-91e1-383487482581', 'Testovací prijímajúci manažér', 'HiringManager'),
+        ('Elektrotechnik údržby',   'tomas.gresak@post.sk',         'ponuka',       'prijatý',    interval '9 hours', '1eed7624-bc53-4fcb-91e1-383487482581', 'Testovací prijímajúci manažér', 'HiringManager'),
+        ('Elektrotechnik údržby',   'k.polakova@gmail.com',         'nová žiadosť', 'predvýber',  interval '1 hour',  '69c7595a-edbe-475d-9d8b-5ce9b4dec1b2', 'Testovací náborový pracovník',  'Recruiter'),
+        ('Elektrotechnik údržby',   'k.polakova@gmail.com',         'predvýber',    'odmietnutý', interval '3 hours', '1eed7624-bc53-4fcb-91e1-383487482581', 'Testovací prijímajúci manažér', 'HiringManager'),
+        ('Vývojár softvéru (.NET)', 'kasuba7@stud.uniza.sk',        'nová žiadosť', 'predvýber',  interval '1 hour',  '69c7595a-edbe-475d-9d8b-5ce9b4dec1b2', 'Testovací náborový pracovník',  'Recruiter')
+     ) AS h (title, email, from_status, to_status, after, created_by, created_by_name, created_by_role)
+JOIN recruitment.job_post p ON p.title = h.title
+JOIN recruitment.application a ON a.job_post_id = p.id AND a.email = h.email;

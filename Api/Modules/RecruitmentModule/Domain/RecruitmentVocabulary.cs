@@ -42,6 +42,12 @@ public static class ModuleEvents
 
     /// <summary>A recruiter or an administrator replaced the file of a document submitted with an application.</summary>
     public const string ApplicationDocumentReplaced = "application_document_replaced";
+
+    /// <summary>
+    /// A recruiter, a hiring manager or an administrator moved a candidate to another status, as
+    /// <see cref="ApplicationStatusMachine"/> allows.
+    /// </summary>
+    public const string ApplicationStatusChanged = "application_status_changed";
 }
 
 /// <summary>Where a job post is in its life (<c>job_post.status</c>).</summary>
@@ -102,7 +108,8 @@ public static class EmploymentTypes
 /// <summary>Where an application is in the hiring pipeline (<c>application.status</c>).</summary>
 /// <remarks>
 /// <c>nová žiadosť → predvýber → pohovor → ponuka → prijatý</c>, and <c>odmietnutý</c> from any step before
-/// <c>prijatý</c>. The application enforces the moves; the table only guards the value set. The values are the Slovak
+/// <c>prijatý</c>. <see cref="ApplicationStatusMachine"/> enforces the moves and who makes them; the table only guards
+/// the value set. The values are the Slovak
 /// terms as written, diacritics included (ADR-D009).
 /// </remarks>
 public static class ApplicationStatuses

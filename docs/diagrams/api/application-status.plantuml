@@ -1,5 +1,5 @@
 @startuml application-status
-' The states of a recruitment.application row (docs/architecture/roles-permissions.md §5) and who may move it.
+' The states of a recruitment.application row (docs/architecture/roles-permissions.md §4) and who may move it.
 ' Edge labels are kept short: the Smetana layout clips long ones at the canvas edge.
 skinparam defaultFontName "Helvetica"
 skinparam shadowing false
@@ -24,23 +24,24 @@ state "odmietnutý" as Rejected #EEEEEE : turned down
 [*] --> New : submitted\nor created
 
 New --> Screening : Recruiter, Admin
-Screening --> Interview : Admin\n(Recruiter: TBD)
-Interview --> Offer : Admin\n(Recruiter: TBD)
-Offer --> Hired : Admin\n(Recruiter: TBD)
+Screening --> Interview : HM, Admin
+Interview --> Offer : HM, Admin
+Offer --> Hired : HM, Admin
 
-New --> Rejected : reject
-Screening --> Rejected : reject
-Interview --> Rejected : reject
-Offer --> Rejected : reject
+New --> Rejected : Recruiter,\nAdmin
+Screening --> Rejected : HM, Admin
+Interview --> Rejected : HM, Admin
+Offer --> Rejected : HM, Admin
 
 legend right
-  **Who moves it**
-  nová žiadosť → predvýber: Recruiter, Admin
-  predvýber → pohovor → ponuka → prijatý:
-     Admin; Recruiter TBD
-  any state before prijatý → odmietnutý
-     (reject): Recruiter, Admin
-  Hiring manager: none (read only)
+  **Who moves it** (ApplicationStatusMachine)
+  nová žiadosť → predvýber / odmietnutý:
+     Recruiter, Admin
+  predvýber → pohovor → ponuka → prijatý,
+  and any of them → odmietnutý:
+     Hiring manager (HM), Admin
+  Every move is written to the status history,
+  which only HM and Admin read.
 endlegend
 
 Hired --> [*]
