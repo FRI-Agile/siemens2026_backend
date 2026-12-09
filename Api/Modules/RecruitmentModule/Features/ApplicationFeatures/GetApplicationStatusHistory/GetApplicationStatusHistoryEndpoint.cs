@@ -11,15 +11,15 @@ namespace RecruitmentModule.Features.ApplicationFeatures.GetApplicationStatusHis
 
 /// <summary>
 /// <c>GET /api/v1/recruitment/applications/{applicationId}/status-history</c>: every move of one candidate between two
-/// states, oldest first. A hiring manager on the posts they are the hiring manager of, an administrator on any post
-/// (<see cref="JobPostAccess.Manageable"/>); a recruiter does not read the history, so the policy turns them away with
-/// <c>403</c>. Any other candidate, or one in <c>nová žiadosť</c> for a hiring manager, answers <c>404</c>.
+/// states, oldest first. Every staff role, on the candidates it reaches (<see cref="JobPostAccess.Filter"/>): a recruiter
+/// on the posts assigned to them, a hiring manager on the posts they are the hiring manager of, an administrator on any
+/// post. Any other candidate, or one in <c>nová žiadosť</c> for a hiring manager, answers <c>404</c>.
 /// </summary>
 internal sealed class GetApplicationStatusHistoryEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder group) =>
         group.MapGroup("/applications")
-            .RequireStaff(StaffPolicies.HiringManager)
+            .RequireStaff()
             .MapGet("/{applicationId:guid}/status-history", static async (
                 Guid applicationId,
                 ClaimsPrincipal user,

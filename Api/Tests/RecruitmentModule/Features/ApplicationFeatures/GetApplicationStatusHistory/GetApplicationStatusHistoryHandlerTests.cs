@@ -12,8 +12,9 @@ using Tests.Shared;
 namespace Tests.RecruitmentModule.Features.ApplicationFeatures.GetApplicationStatusHistory;
 
 /// <summary>
-/// Reading a candidate's status history: every move oldest first with who made it, for the post's hiring manager or an
-/// administrator; a recruiter, another manager and a manager looking at a new candidate find nothing.
+/// Reading a candidate's status history: every move oldest first with who made it, for the post's recruiter, its hiring
+/// manager or an administrator; another recruiter, another manager and a manager looking at a new candidate find
+/// nothing.
 /// </summary>
 public class GetApplicationStatusHistoryHandlerTests
 {
@@ -99,15 +100,49 @@ public class GetApplicationStatusHistoryHandlerTests
     }
 
     [Fact]
-    public async Task Neither_the_recruiter_nor_another_manager_reaches_it()
+    public async Task The_posts_recruiter_reads_it()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
         await using RecruitmentDbContext db = TestDb.NewRecruitmentContext();
-        (JobPost post, Application application) = await SeedAsync(db, ApplicationStatuses.Screening,
+        (JobPost post, Application application) = await SeedAsync(db, ApplicationStatuses.Interview,
+        [
+            (ApplicationStatuses.New, ApplicationStatuses.Screening, StaffRoles.Recruiter),
+            (ApplicationStatuses.Screening, ApplicationStatuses.Interview, StaffRoles.HiringManager),
+        ], ct);
+
+        GetApplicationStatusHistoryResponse history = await ReadAsync(db, application, JobPostSeed.RecruiterOf(post), ct);
+
+        Assert.Equal(
+            [
+                (ApplicationStatuses.New, ApplicationStatuses.Screening, StaffRoles.Recruiter),
+                (ApplicationStatuses.Screening, ApplicationStatuses.Interview, StaffRoles.HiringManager),
+            ],
+            history.Items.Select(i => (i.FromStatus, i.ToStatus, i.ChangedByRole)));
+    }
+
+    [Fact]
+    public async Task The_posts_recruiter_reads_a_new_candidates_empty_history()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using RecruitmentDbContext db = TestDb.NewRecruitmentContext();
+        (JobPost post, Application application) = await SeedAsync(db, ApplicationStatuses.New, [], ct);
+
+        GetApplicationStatusHistoryResponse history = await ReadAsync(db, application, JobPostSeed.RecruiterOf(post), ct);
+
+        Assert.Equal((ApplicationStatuses.New, 0), (history.Status, history.Items.Count));
+    }
+
+    [Fact]
+    public async Task Neither_another_recruiter_nor_another_manager_reaches_it()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using RecruitmentDbContext db = TestDb.NewRecruitmentContext();
+        (_, Application application) = await SeedAsync(db, ApplicationStatuses.Screening,
             [(ApplicationStatuses.New, ApplicationStatuses.Screening, StaffRoles.Recruiter)], ct);
+        JobPostAccess otherRecruiter = new(Guid.NewGuid(), All: false, Assigned: true, Managed: false);
         JobPostAccess otherManager = new(Guid.NewGuid(), All: false, Assigned: false, Managed: true);
 
-        await Assert.ThrowsAsync<NotFoundException>(() => ReadAsync(db, application, JobPostSeed.RecruiterOf(post), ct));
+        await Assert.ThrowsAsync<NotFoundException>(() => ReadAsync(db, application, otherRecruiter, ct));
         await Assert.ThrowsAsync<NotFoundException>(() => ReadAsync(db, application, otherManager, ct));
     }
 

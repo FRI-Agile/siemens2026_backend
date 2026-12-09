@@ -43,7 +43,8 @@ legend right
   Admin may also correct a wrong status
   to any other state (PUT …/status/correction).
   Every move and correction is written to the
-  status history, which only HM and Admin read.
+  status history, which every staff role reads
+  on the candidates it sees.
 endlegend
 
 Hired --> [*]

@@ -9,7 +9,7 @@ using RecruitmentModule.Infrastructure.Authorization;
 namespace RecruitmentModule.Features.ApplicationFeatures.GetApplicationStatusHistory;
 
 /// <summary>
-/// A hiring manager or an administrator reads a candidate's status history (<i>história stavu</i>): from which state to
+/// A recruiter, a hiring manager or an administrator reads a candidate's status history (<i>história stavu</i>): from which state to
 /// which the candidate moved, when, and who moved them, by name and role; an administrator's corrections included.
 /// </summary>
 public sealed record GetApplicationStatusHistoryQuery
@@ -17,7 +17,7 @@ public sealed record GetApplicationStatusHistoryQuery
     /// <summary>From the route.</summary>
     public Guid ApplicationId { get; init; }
 
-    /// <summary>Which posts the caller manages, from their token; any other candidate answers <c>404</c>.</summary>
+    /// <summary>Which posts' candidates the caller reaches, from their token; any other candidate answers <c>404</c>.</summary>
     public required JobPostAccess Access { get; init; }
 }
 
@@ -61,11 +61,11 @@ internal sealed class GetApplicationStatusHistoryHandler(RecruitmentDbContext db
     public async Task<GetApplicationStatusHistoryResponse> HandleAsync(
         GetApplicationStatusHistoryQuery query, CancellationToken ct = default)
     {
-        // Only through a post the caller manages: a recruiter reaches none here, and any other candidate answers like
-        // one that does not exist.
+        // Only through a post in the caller's reach, as the candidate detail: any other candidate answers like one that
+        // does not exist.
         var found = await db.Applications.AsNoTracking()
             .Where(a => a.Id == query.ApplicationId)
-            .Join(query.Access.Manageable(db.JobPosts), a => a.JobPostId, p => p.Id,
+            .Join(query.Access.Filter(db.JobPosts), a => a.JobPostId, p => p.Id,
                 (a, p) => new { a.Status, p.RecruiterId })
             .SingleOrDefaultAsync(ct);
 

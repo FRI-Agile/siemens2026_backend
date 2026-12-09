@@ -12,7 +12,7 @@
 | Role | App role (value) | Who | In one sentence |
 | ---- | ---------------- | --- | --------------- |
 | **Admin** | `Admin` | Administrators (*administrátori*) | Can do everything below, on every job post and candidate. |
-| **Hiring manager** | `HiringManager` | Hiring managers (*prijímajúci manažéri*), for whose team a position is filled | Creates and manages their own job posts and assigns a recruiter to them; moves their candidates from `predvýber` on and reads their status history. |
+| **Hiring manager** | `HiringManager` | Hiring managers (*prijímajúci manažéri*), for whose team a position is filled | Creates and manages their own job posts and assigns a recruiter to them; moves their candidates from `predvýber` on. |
 | **Recruiter** | `Recruiter` | Recruiters (*náboroví pracovníci*), who run the hiring process | Works the candidates of the job posts they are assigned to and screens new ones (`nová žiadosť`); only reads the posts. |
 
 A user can hold more than one role; their permissions are then the union of the roles' permissions.
@@ -64,7 +64,7 @@ A candidate is one application to one job post ([`recruitment.application`](../d
 | Replace a candidate's document with a newer file | ✅ | ❌ | ✅ |
 | Change a candidate's status | ✅ | ⚠️ from `predvýber` on, see [§4](#4-candidate-status) | ⚠️ only from `nová žiadosť`, see [§4](#4-candidate-status) |
 | Reject a candidate (`odmietnutý`) | ✅ | ⚠️ from `predvýber` on | ⚠️ only from `nová žiadosť` |
-| See a candidate's status history | ✅ | ✅ own posts | ❌ |
+| See a candidate's status history | ✅ | ✅ own posts | ✅ assigned posts |
 | Correct a wrongly recorded status to any other state | ✅ | ❌ | ❌ |
 
 **Rules**
@@ -72,7 +72,7 @@ A candidate is one application to one job post ([`recruitment.application`](../d
 - **The hiring manager never sees `nová žiadosť`.** A new application is first looked at by the recruiter, who either moves it to `predvýber` or rejects it. Only from `predvýber` on is it shown to the hiring manager, in the list, in the detail and in any counts.
 - **A manually created candidate starts in `nová žiadosť`**, like a submitted application, and goes through the recruiter's `predvýber` in the same way.
 - **The recruiter screens, the hiring manager decides.** The recruiter only moves a new candidate on (`predvýber`) or rejects it; every later move, rejection included, is the hiring manager's (or an administrator's). The hiring manager does not create or update a candidate, nor touch their documents.
-- **The status history is for the deciders.** Only the hiring manager (on their own posts) and an administrator read it; the recruiter does not ([§4](#4-candidate-status)).
+- **Whoever sees a candidate sees their status history**: the recruiter on the posts assigned to them, the hiring manager on their own posts (from `predvýber` on), an administrator on every post ([§4](#status-history)).
 - **Only an administrator corrects a status** outside the process, when it was recorded wrongly ([§4](#status-correction)).
 
 ## 4. Candidate status
@@ -151,10 +151,10 @@ stavu*).
 
 | Action | Admin | Hiring manager | Recruiter |
 | ------ | :---: | :------------: | :-------: |
-| Read a candidate's status history (`GET /applications/{id}/status-history`) | ✅ all | ✅ own posts | ❌ |
+| Read a candidate's status history (`GET /applications/{id}/status-history`) | ✅ all | ✅ own posts | ✅ assigned posts |
 
-A candidate the hiring manager may not see (one in `nová žiadosť`, another manager's post) answers `404`, as in the
-detail.
+The history has the same reach as the candidate detail: a candidate the caller may not see (another recruiter's or
+manager's post, or one in `nová žiadosť` for the hiring manager) answers `404`.
 
 ## 5. Staff accounts and pickers
 
@@ -173,9 +173,9 @@ The endpoints enforce the role with the `staff-*` policies ([iam.md §2.3](iam.m
 
 | Policy | Admitted roles | Used for |
 | ------ | -------------- | -------- |
-| `staff` | Recruiter, Hiring manager, Admin | Reading posts and candidates within reach; moving and rejecting candidates, where `ApplicationStatusMachine` decides per move ([§4](#4-candidate-status)) |
+| `staff` | Recruiter, Hiring manager, Admin | Reading posts and candidates within reach, and a candidate's status history; moving and rejecting candidates, where `ApplicationStatusMachine` decides per move ([§4](#4-candidate-status)) |
 | `staff-recruiter` | Recruiter, Admin | Creating and updating candidates, attaching, replacing and deleting their documents |
-| `staff-hiring-manager` | Hiring manager, Admin | Creating, editing, closing and reopening posts; the recruiter picker; a candidate's status history |
+| `staff-hiring-manager` | Hiring manager, Admin | Creating, editing, closing and reopening posts; the recruiter picker |
 | `staff-admin` | Admin | Staff accounts; the hiring-manager picker; correcting a candidate's status |
 
 ## 7. Implementation status

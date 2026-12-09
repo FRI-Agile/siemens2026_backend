@@ -477,10 +477,10 @@ the client shows them in Slovak.
   in: `Admin` for an administrator, otherwise the post's `HiringManager` or `Recruiter`, whichever the move belongs to.
 - **The creation of an application is not a move**, so a candidate who has not moved has no rows; the client shows
   *Zatiaľ bez zmien stavu*.
-- **Who reads it** (`GetApplicationStatusHistory`, `GET /applications/{id}/status-history`): a hiring manager on the
-  posts they are the hiring manager of, an administrator on any post (`JobPostAccess.Manageable`, behind the
-  `staff-hiring-manager` policy); a recruiter is `403`. A candidate outside the caller's reach, or in `nová žiadosť`
-  for a hiring manager, is `404`. The answer carries the application's current `status` and its moves oldest first.
+- **Who reads it** (`GetApplicationStatusHistory`, `GET /applications/{id}/status-history`): every staff role, with
+  the reach of the candidate detail (`JobPostAccess.Filter`, behind the `staff` policy) — a recruiter on the posts
+  assigned to them, a hiring manager on the posts they are the hiring manager of, an administrator on any post. A
+  candidate outside the caller's reach, or in `nová žiadosť` for a hiring manager, is `404`. The answer carries the application's current `status` and its moves oldest first.
 
 ## `outbox_message`
 

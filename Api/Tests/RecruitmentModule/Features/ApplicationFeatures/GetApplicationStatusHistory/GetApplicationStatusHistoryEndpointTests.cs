@@ -71,7 +71,8 @@ public class GetApplicationStatusHistoryEndpointTests
         { StaffRoles.Admin, false, HttpStatusCode.OK },
         { StaffRoles.HiringManager, true, HttpStatusCode.OK },
         { StaffRoles.HiringManager, false, HttpStatusCode.NotFound },
-        { StaffRoles.Recruiter, true, HttpStatusCode.Forbidden },
+        { StaffRoles.Recruiter, true, HttpStatusCode.OK },
+        { StaffRoles.Recruiter, false, HttpStatusCode.NotFound },
     };
 
     [Theory]
