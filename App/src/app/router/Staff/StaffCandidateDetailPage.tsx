@@ -344,7 +344,8 @@ export function StaffCandidateDetailPage() {
   const canEdit =
     Boolean(me?.roles.includes('Admin')) ||
     (Boolean(me?.roles.includes('Recruiter')) &&
-      (!post?.recruiterId || post.recruiterId === me?.id))
+      Boolean(post?.recruiterId) &&
+      post?.recruiterId === me?.id)
 
   return (
     <div className={styles.page}>

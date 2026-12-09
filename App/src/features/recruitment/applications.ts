@@ -170,16 +170,18 @@ export function useFileDownloadUrl(fileId: string | null | undefined) {
 
   return useQuery({
     queryKey: ['files', fileId, 'url'],
-    queryFn: async ({ signal }) =>
-      request<FileDownloadInfo>(
-        `/api/v1/files/${encodeURIComponent(fileId!)}/url`,
+    queryFn: async ({ signal }) => {
+      if (!fileId) throw new Error('Chýba identifikátor súboru.')
+      return request<FileDownloadInfo>(
+        `/api/v1/files/${encodeURIComponent(fileId)}/url`,
         {
           headers: {
             Authorization: `Bearer ${await getAccessToken(auth)}`,
           },
           signal,
         },
-      ),
+      )
+    },
     enabled: Boolean(fileId),
     staleTime: 5 * 60 * 1000,
   })
@@ -244,7 +246,7 @@ export function useDeleteApplicationDocument() {
       idempotencyKey,
     ) => {
       const accessToken = await getAccessToken(auth)
-      return request<void>(
+      return request<undefined>(
         `/api/v1/recruitment/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(documentId)}`,
         {
           method: 'DELETE',
@@ -305,7 +307,7 @@ export function useAddApplicationDocument() {
       }
 
       const accessToken = await getAccessToken(auth)
-      return request<void>(
+      return request<undefined>(
         `/api/v1/recruitment/applications/${encodeURIComponent(applicationId)}/documents`,
         {
           method: 'POST',
