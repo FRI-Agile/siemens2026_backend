@@ -32,4 +32,10 @@ public sealed class ApplicationStatusChange
 
     /// <summary>The role (<i>pozícia</i>) they made it in: one of <c>Kernel.Auth.StaffRoles</c>.</summary>
     public string CreatedByRole { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Whether an administrator corrected a wrongly recorded status rather than moved the candidate along the process
+    /// (<see cref="ApplicationStatusMachine.Correct"/>); such a change need not be a move the process has.
+    /// </summary>
+    public bool IsCorrection { get; set; }
 }

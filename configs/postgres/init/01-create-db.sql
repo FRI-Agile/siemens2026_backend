@@ -325,6 +325,9 @@ CREATE TRIGGER trg_application_document_set_audit
 -- with the move, in the same transaction as the status update, and never changed: insert-only, so no `updated_at`,
 -- `updated_by`, `version` or audit trigger. The codes are the Slovak terms as written (ADR-D009).
 --
+-- `is_correction` marks an administrator's correction of a wrongly recorded status: outside the process, so from any
+-- state to any other, final ones included. Only an administrator corrects, so such a row's role is `Admin`.
+--
 -- It goes with its application, so CASCADE.
 CREATE TABLE recruitment.application_status_history (
     id               UUID         PRIMARY KEY DEFAULT uuidv7(),
@@ -335,6 +338,7 @@ CREATE TABLE recruitment.application_status_history (
     created_by       UUID         NOT NULL,  -- Entra oid of the staff member who made the move; logical, no FK
     created_by_name  TEXT         NOT NULL,  -- their display name at the time
     created_by_role  TEXT         NOT NULL,  -- the app role they made the move in: Admin / HiringManager / Recruiter
+    is_correction    BOOLEAN      NOT NULL DEFAULT false,  -- an administrator corrected a wrongly recorded status
     CONSTRAINT application_status_history_application_fk
         FOREIGN KEY (application_id) REFERENCES recruitment.application (id) ON DELETE CASCADE,
     CONSTRAINT application_status_history_from_status_valid CHECK (from_status IN (
@@ -344,7 +348,8 @@ CREATE TABLE recruitment.application_status_history (
     CONSTRAINT application_status_history_status_changes CHECK (from_status <> to_status),
     CONSTRAINT application_status_history_created_by_name_valid CHECK (btrim(created_by_name) <> ''),
     CONSTRAINT application_status_history_created_by_role_valid
-        CHECK (created_by_role IN ('Admin', 'HiringManager', 'Recruiter'))
+        CHECK (created_by_role IN ('Admin', 'HiringManager', 'Recruiter')),
+    CONSTRAINT application_status_history_correction_by_admin CHECK (NOT is_correction OR created_by_role = 'Admin')
 );
 -- An application's history in order, oldest first; also the FK's index for the cascade from application.
 CREATE INDEX idx_application_status_history_application_id_created_at

@@ -10,7 +10,7 @@ namespace RecruitmentModule.Features.ApplicationFeatures.GetApplicationStatusHis
 
 /// <summary>
 /// A hiring manager or an administrator reads a candidate's status history (<i>história stavu</i>): from which state to
-/// which the candidate moved, when, and who moved them, by name and role.
+/// which the candidate moved, when, and who moved them, by name and role; an administrator's corrections included.
 /// </summary>
 public sealed record GetApplicationStatusHistoryQuery
 {
@@ -37,6 +37,10 @@ public sealed record GetApplicationStatusHistoryResponse(
 /// <param name="ChangedByRole">
 /// The role (<i>pozícia</i>) they made it in: <c>Admin</c>, <c>HiringManager</c> or <c>Recruiter</c>.
 /// </param>
+/// <param name="IsCorrection">
+/// <c>true</c> when an administrator corrected a wrongly recorded status rather than moved the candidate along the
+/// process; such a change need not be a move the process has.
+/// </param>
 public sealed record ApplicationStatusChangeItem(
     Guid Id,
     string FromStatus,
@@ -44,10 +48,11 @@ public sealed record ApplicationStatusChangeItem(
     DateTimeOffset ChangedAt,
     Guid ChangedBy,
     string ChangedByName,
-    string ChangedByRole)
+    string ChangedByRole,
+    bool IsCorrection)
 {
     internal static ApplicationStatusChangeItem Of(ApplicationStatusChange c) =>
-        new(c.Id, c.FromStatus, c.ToStatus, c.CreatedAt, c.CreatedBy, c.CreatedByName, c.CreatedByRole);
+        new(c.Id, c.FromStatus, c.ToStatus, c.CreatedAt, c.CreatedBy, c.CreatedByName, c.CreatedByRole, c.IsCorrection);
 }
 
 internal sealed class GetApplicationStatusHistoryHandler(RecruitmentDbContext db)
@@ -74,7 +79,7 @@ internal sealed class GetApplicationStatusHistoryHandler(RecruitmentDbContext db
             .OrderBy(c => c.CreatedAt)
             .ThenBy(c => c.Id)
             .Select(c => new ApplicationStatusChangeItem(
-                c.Id, c.FromStatus, c.ToStatus, c.CreatedAt, c.CreatedBy, c.CreatedByName, c.CreatedByRole))
+                c.Id, c.FromStatus, c.ToStatus, c.CreatedAt, c.CreatedBy, c.CreatedByName, c.CreatedByRole, c.IsCorrection))
             .ToListAsync(ct);
 
         return new GetApplicationStatusHistoryResponse(query.ApplicationId, found.Status, items);

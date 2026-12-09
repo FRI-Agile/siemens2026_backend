@@ -65,6 +65,7 @@ A candidate is one application to one job post ([`recruitment.application`](../d
 | Change a candidate's status | ✅ | ⚠️ from `predvýber` on, see [§4](#4-candidate-status) | ⚠️ only from `nová žiadosť`, see [§4](#4-candidate-status) |
 | Reject a candidate (`odmietnutý`) | ✅ | ⚠️ from `predvýber` on | ⚠️ only from `nová žiadosť` |
 | See a candidate's status history | ✅ | ✅ own posts | ❌ |
+| Correct a wrongly recorded status to any other state | ✅ | ❌ | ❌ |
 
 **Rules**
 
@@ -72,6 +73,7 @@ A candidate is one application to one job post ([`recruitment.application`](../d
 - **A manually created candidate starts in `nová žiadosť`**, like a submitted application, and goes through the recruiter's `predvýber` in the same way.
 - **The recruiter screens, the hiring manager decides.** The recruiter only moves a new candidate on (`predvýber`) or rejects it; every later move, rejection included, is the hiring manager's (or an administrator's). The hiring manager does not create or update a candidate, nor touch their documents.
 - **The status history is for the deciders.** Only the hiring manager (on their own posts) and an administrator read it; the recruiter does not ([§4](#4-candidate-status)).
+- **Only an administrator corrects a status** outside the process, when it was recorded wrongly ([§4](#status-correction)).
 
 ## 4. Candidate status
 
@@ -109,6 +111,23 @@ Source: [application-status.plantuml](../diagrams/api/application-status.plantum
   the move. Someone who is an administrator moves as `Admin`; otherwise as the post's hiring manager or its recruiter,
   whichever the move belongs to.
 
+### Status correction
+
+When a status was recorded wrongly, an administrator corrects it: they set the candidate to **any other state**,
+outside the process above, so also back, past a skipped step or out of `prijatý` and `odmietnutý`.
+
+| Action | Admin | Hiring manager | Recruiter |
+| ------ | :---: | :------------: | :-------: |
+| Correct a candidate's status (`PUT /applications/{id}/status/correction`) | ✅ any → any other | ❌ | ❌ |
+
+- **A correction is a separate action**, not a move of the process: the hiring manager and the recruiter keep using
+  `PUT /applications/{id}/status` and its rules, and a correction does not widen them.
+- **The only limit is a real change:** correcting to the state the candidate already is in is `409`, as is a stale
+  `version`. Anyone but an administrator is `403`.
+- **It is recorded in the status history** like a move, as `Admin`, and marked as a correction (`isCorrection`), so a
+  reader tells it apart from the process.
+- **The rule lives in `ApplicationStatusMachine` too** (`Correct`), next to the moves.
+
 ### Status history
 
 Every move is recorded in the candidate's status history
@@ -120,6 +139,7 @@ Every move is recorded in the candidate's status history
 | When, date and time | `20. 11. 2026 · 11:30` |
 | Who made it: their name | `Peter Kováč` |
 | …and the role (*pozícia*) they made it in | `HiringManager` |
+| Whether it was an administrator's correction ([above](#status-correction)) | `false` |
 
 The name and the role are stored as they were at the time of the move, so the history does not change when the staff
 member is renamed or changes role in Entra. A candidate who has not moved yet has an empty history (*Zatiaľ bez zmien
@@ -152,7 +172,7 @@ The endpoints enforce the role with the `staff-*` policies ([iam.md §2.3](iam.m
 | `staff` | Recruiter, Hiring manager, Admin | Reading posts and candidates within reach; moving and rejecting candidates, where `ApplicationStatusMachine` decides per move ([§4](#4-candidate-status)) |
 | `staff-recruiter` | Recruiter, Admin | Creating and updating candidates, attaching, replacing and deleting their documents |
 | `staff-hiring-manager` | Hiring manager, Admin | Creating, editing, closing and reopening posts; the recruiter picker; a candidate's status history |
-| `staff-admin` | Admin | Staff accounts; the hiring-manager picker |
+| `staff-admin` | Admin | Staff accounts; the hiring-manager picker; correcting a candidate's status |
 
 ## 7. Implementation status
 
@@ -161,6 +181,7 @@ The Recruitment module implements the model above; there is no known difference.
 | Area | Model | Code |
 | ---- | ----- | ---- |
 | Candidate status change | [§4](#4-candidate-status) | `PUT /applications/{id}/status` (`ChangeApplicationStatus`), rules in `ApplicationStatusMachine` |
+| Candidate status correction | [§4](#status-correction) | `PUT /applications/{id}/status/correction` (`CorrectApplicationStatus`), rule in `ApplicationStatusMachine.Correct` |
 | Candidate status history | [§4](#status-history) | `GET /applications/{id}/status-history` (`GetApplicationStatusHistory`) |
 
 ## 8. Open questions

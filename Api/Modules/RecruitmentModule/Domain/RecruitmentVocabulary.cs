@@ -48,6 +48,12 @@ public static class ModuleEvents
     /// <see cref="ApplicationStatusMachine"/> allows.
     /// </summary>
     public const string ApplicationStatusChanged = "application_status_changed";
+
+    /// <summary>
+    /// An administrator corrected a candidate's wrongly recorded status to any other status
+    /// (<see cref="ApplicationStatusMachine.Correct"/>).
+    /// </summary>
+    public const string ApplicationStatusCorrected = "application_status_corrected";
 }
 
 /// <summary>Where a job post is in its life (<c>job_post.status</c>).</summary>

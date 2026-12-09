@@ -110,4 +110,29 @@ public class GetApplicationStatusHistoryHandlerTests
         await Assert.ThrowsAsync<NotFoundException>(() => ReadAsync(db, application, JobPostSeed.RecruiterOf(post), ct));
         await Assert.ThrowsAsync<NotFoundException>(() => ReadAsync(db, application, otherManager, ct));
     }
+
+    [Fact]
+    public async Task An_administrators_correction_is_marked_as_one()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using RecruitmentDbContext db = TestDb.NewRecruitmentContext();
+        (JobPost post, Application application) = await SeedAsync(db, ApplicationStatuses.Interview,
+            [(ApplicationStatuses.New, ApplicationStatuses.Screening, StaffRoles.Recruiter)], ct);
+        db.ApplicationStatusHistory.Add(new ApplicationStatusChange
+        {
+            Id = Guid.CreateVersion7(),
+            ApplicationId = application.Id,
+            FromStatus = ApplicationStatuses.Rejected,
+            ToStatus = ApplicationStatuses.Interview,
+            CreatedBy = JobPostSeed.AdminAccess.StaffId,
+            CreatedByName = "Admin Správca",
+            CreatedByRole = StaffRoles.Admin,
+            IsCorrection = true,
+        });
+        await db.SaveChangesAsync(ct);
+
+        GetApplicationStatusHistoryResponse history = await ReadAsync(db, application, JobPostSeed.ManagerOf(post), ct);
+
+        Assert.Equal([false, true], history.Items.Select(i => i.IsCorrection));
+    }
 }

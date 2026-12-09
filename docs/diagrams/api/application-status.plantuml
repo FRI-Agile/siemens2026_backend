@@ -40,8 +40,10 @@ legend right
   predvýber → pohovor → ponuka → prijatý,
   and any of them → odmietnutý:
      Hiring manager (HM), Admin
-  Every move is written to the status history,
-  which only HM and Admin read.
+  Admin may also correct a wrong status
+  to any other state (PUT …/status/correction).
+  Every move and correction is written to the
+  status history, which only HM and Admin read.
 endlegend
 
 Hired --> [*]

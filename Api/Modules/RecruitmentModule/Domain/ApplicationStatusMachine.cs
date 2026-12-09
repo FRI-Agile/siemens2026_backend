@@ -13,6 +13,10 @@ namespace RecruitmentModule.Domain;
 /// <c>prijatý</c>. The recruiter only screens: from <c>nová žiadosť</c> to <c>predvýber</c> or <c>odmietnutý</c>. Every
 /// later move, rejection included, belongs to the hiring manager, who never sees <c>nová žiadosť</c>. An administrator
 /// may make every move. <c>prijatý</c> and <c>odmietnutý</c> are final.
+/// <para>
+/// Outside the process, an administrator may also correct a wrongly recorded status (<see cref="Correct"/>): to any
+/// other state, from any state, final ones included.
+/// </para>
 /// </remarks>
 public static class ApplicationStatusMachine
 {
@@ -66,6 +70,25 @@ public static class ApplicationStatusMachine
         return transition.ActingRole(roles)
             ?? throw new ForbiddenException(
                 $"Presun zo stavu „{from}“ do stavu „{to}“ môže urobiť iba {Describe(transition.Roles)}.");
+    }
+
+    /// <summary>
+    /// Checks a correction of a wrongly recorded status, <paramref name="from"/> → <paramref name="to"/>: outside the
+    /// process, so to any other state and from any state, final ones included, but by an administrator only.
+    /// </summary>
+    /// <param name="from">The candidate's status now.</param>
+    /// <param name="to">The status it should have been.</param>
+    /// <param name="roles">The roles the caller holds on the candidate's post (<see cref="StaffRoles"/>).</param>
+    /// <returns><see cref="StaffRoles.Admin"/>, the role the status history records.</returns>
+    /// <exception cref="ForbiddenException">The caller is not an administrator.</exception>
+    /// <exception cref="ConflictException">The candidate already is in <paramref name="to"/>.</exception>
+    public static string Correct(string from, string to, IReadOnlyCollection<string> roles)
+    {
+        if (!roles.Contains(StaffRoles.Admin))
+            throw new ForbiddenException("Stav kandidáta môže opraviť iba administrátor.");
+        if (from == to)
+            throw new ConflictException($"Kandidát už je v stave „{to}“.");
+        return StaffRoles.Admin;
     }
 
     private static string Describe(IReadOnlyList<string> roles) =>

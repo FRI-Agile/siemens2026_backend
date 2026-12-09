@@ -23,6 +23,7 @@ internal sealed class ApplicationStatusChangeConfiguration : IEntityTypeConfigur
         b.Property(c => c.CreatedBy).HasColumnName("created_by");
         b.Property(c => c.CreatedByName).HasColumnName("created_by_name");
         b.Property(c => c.CreatedByRole).HasColumnName("created_by_role");
+        b.Property(c => c.IsCorrection).HasColumnName("is_correction");
 
         b.HasOne<Application>().WithMany().HasForeignKey(c => c.ApplicationId).OnDelete(DeleteBehavior.Cascade);
     }

@@ -89,4 +89,29 @@ public class ApplicationStatusMachineTests
         Assert.Equal([Hired, Rejected], ApplicationStatusMachine.AllowedTargets(Offer, [Admin]));
         Assert.Empty(ApplicationStatusMachine.AllowedTargets(Hired, [Admin]));
     }
+
+    [Theory]
+    [InlineData(Screening, Interview)] // a move the process has
+    [InlineData(Interview, Screening)] // back
+    [InlineData(New, Offer)] // a skipped step
+    [InlineData(Rejected, Interview)] // out of a final state
+    [InlineData(Hired, New)]
+    public void An_administrator_corrects_to_any_other_state(string from, string to) =>
+        Assert.Equal(Admin, ApplicationStatusMachine.Correct(from, to, [Admin]));
+
+    [Theory]
+    [InlineData(Recruiter)]
+    [InlineData(Manager)]
+    public void Only_an_administrator_corrects(string role)
+    {
+        ForbiddenException e = Assert.Throws<ForbiddenException>(
+            () => ApplicationStatusMachine.Correct(Interview, Screening, [role]));
+
+        Assert.Contains("administrátor", e.Message, StringComparison.Ordinal);
+        Assert.Throws<ForbiddenException>(() => ApplicationStatusMachine.Correct(Interview, Screening, [Recruiter, Manager]));
+    }
+
+    [Fact]
+    public void A_correction_to_the_same_state_is_a_conflict() =>
+        Assert.Throws<ConflictException>(() => ApplicationStatusMachine.Correct(Offer, Offer, [Admin]));
 }

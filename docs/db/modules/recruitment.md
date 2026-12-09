@@ -255,6 +255,10 @@ copy is `ApplicationStatuses` in `RecruitmentVocabulary.cs`; change both togethe
   not the caller's on this post `403`, and a move that does not exist (a final state, a skipped step, a step back, the
   same state) or a stale `version` `409`. The caller goes to `updated_by`, and the move to
   [`application_status_history`](#application_status_history) in the same transaction.
+- **An administrator corrects a wrongly recorded status** with `PUT /applications/{id}/status/correction`
+  (`CorrectApplicationStatus`, `staff-admin` policy): to any other state, from final ones too
+  (`ApplicationStatusMachine.Correct`); only the same state or a stale `version` is `409`. It updates the row like a
+  move and writes a history row with `is_correction = true`.
 - **The job post detail lists its applications** (`ListApplications`) — first name, last name, e-mail, phone, status
   and `is_manual` — by
   `job_post_id`, with no join; the position column is the post's own title. Newest or oldest first, by
@@ -420,6 +424,7 @@ copy is `ApplicationDocumentTypes` in `RecruitmentVocabulary.cs`; change both to
 | `created_by` | `UUID` |  | NO |  | Entra `oid` of the staff member who made the move (logical, no FK) |
 | `created_by_name` | `TEXT` |  | NO |  | Their display name at the time, from the token's `name` claim |
 | `created_by_role` | `TEXT` |  | NO |  | The app role they made the move in — see CHECK |
+| `is_correction` | `BOOLEAN` |  | NO | `false` | An administrator corrected a wrongly recorded status, rather than moved the application along the process; such a row need not be a move the process has |
 
 **Value sets**
 
@@ -448,6 +453,7 @@ the client shows them in Slovak.
 | `application_status_history_status_changes` | CHECK | `from_status <> to_status` | A move changes the state |
 | `application_status_history_created_by_name_valid` | CHECK | `btrim(created_by_name) <> ''` | Every move names someone |
 | `application_status_history_created_by_role_valid` | CHECK | `created_by_role IN ('Admin','HiringManager','Recruiter')` | Guards the value set |
+| `application_status_history_correction_by_admin` | CHECK | `NOT is_correction OR created_by_role = 'Admin'` | Only an administrator corrects |
 
 **Indexes**
 
