@@ -29,7 +29,9 @@ import { renderAsync } from 'docx-preview'
 import {
   useAddApplicationDocument,
   useApplication,
+  useApplicationStatusHistory,
   useChangeApplicationStatus,
+  useCorrectApplicationStatus,
   useDeleteApplicationDocument,
   useFileDownloadUrl,
   useUpdateApplication,
@@ -299,13 +301,6 @@ const docTypeLabels: Record<string, string> = {
   ine: 'Iné',
 }
 
-const nextApplicationStatus: Partial<Record<ApplicationStatus, ApplicationStatus>> = {
-  'nová žiadosť': 'predvýber',
-  predvýber: 'pohovor',
-  pohovor: 'ponuka',
-  ponuka: 'prijatý',
-}
-
 const applicationStatusLabels: Record<ApplicationStatus, string> = {
   'nová žiadosť': 'Nová žiadosť',
   predvýber: 'Predvýber',
@@ -319,10 +314,14 @@ export function StaffCandidateDetailPage() {
   const styles = useStyles()
   const { jobPostId = '', applicationId = '' } = useParams()
   const { data: application, error, isPending, refetch } = useApplication(applicationId)
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false)
+  const { data: statusHistory, error: historyError, isPending: historyPending } =
+    useApplicationStatusHistory(applicationId, isHistoryOpen)
   const { data: post } = useManagedJobPost(jobPostId)
   const { data: me } = useCurrentStaff()
   const queryClient = useQueryClient()
   const changeApplicationStatus = useChangeApplicationStatus()
+  const correctApplicationStatus = useCorrectApplicationStatus()
   const [activeTab, setActiveTab] = useState<'info' | 'documents' | 'evaluations'>('info')
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isUploadOpen, setIsUploadOpen] = useState(false)
@@ -371,27 +370,23 @@ export function StaffCandidateDetailPage() {
     (Boolean(me?.roles.includes('Recruiter')) &&
       Boolean(post?.recruiterId) &&
       post?.recruiterId === me?.id)
-  const isAdmin = me?.roles.includes('Admin') ?? false
-  const isAssignedRecruiter =
-    Boolean(me?.roles.includes('Recruiter')) && post?.recruiterId === me?.id
-  const isAssignedHiringManager =
-    Boolean(me?.roles.includes('HiringManager')) && post?.hiringManagerId === me?.id
-  const canChangeStatus =
-    isAdmin ||
-    (isAssignedRecruiter && application.status === 'nová žiadosť') ||
-    (isAssignedHiringManager && application.status !== 'nová žiadosť')
-  const nextStatus = nextApplicationStatus[application.status]
+  const canCorrectStatus = application.canCorrectStatus
+  const allowedStatuses = application.allowedStatuses
+  const canChangeStatus = allowedStatuses.length > 0
+  const nextStatus = allowedStatuses.find((status) => status !== 'odmietnutý')
   const currentApplicationId = application.id
   const currentApplicationVersion = application.version
 
   async function saveStatus(status: ApplicationStatus) {
     setStatusError(null)
     try {
-      await changeApplicationStatus.mutateAsync({
+      const command = {
         applicationId: currentApplicationId,
         status,
         version: currentApplicationVersion,
-      })
+      }
+      if (canCorrectStatus) await correctApplicationStatus.mutateAsync(command)
+      else await changeApplicationStatus.mutateAsync(command)
       setIsAdvanceOpen(false)
       setIsRejectOpen(false)
       setIsStatusEditOpen(false)
@@ -435,7 +430,7 @@ export function StaffCandidateDetailPage() {
         <Tab value="evaluations">Hodnotenia</Tab>
       </TabList>
 
-      {(canEdit || canChangeStatus || isAdmin) && (
+      {(canEdit || canChangeStatus || canCorrectStatus) && (
         <div
           style={{
             display: 'flex',
@@ -445,14 +440,15 @@ export function StaffCandidateDetailPage() {
             marginBottom: '20px',
           }}
         >
-          <Button
+          {(application.canCorrectStatus || me?.roles.includes('HiringManager') || me?.roles.includes('Recruiter')) ? <Button
             appearance="secondary"
             size="small"
             style={{ padding: '5px 12px', borderRadius: '6px' }}
+            onClick={() => setIsHistoryOpen(true)}
           >
             História stavu
-          </Button>
-          {isAdmin && (
+          </Button> : null}
+          {canCorrectStatus && (
             <Button
               appearance="primary"
               size="small"
@@ -472,7 +468,7 @@ export function StaffCandidateDetailPage() {
               Opraviť stav
             </Button>
           )}
-          {!isAdmin && canChangeStatus && nextStatus && (
+          {!canCorrectStatus && canChangeStatus && nextStatus && (
               <Button
                 appearance="primary"
                 size="small"
@@ -493,7 +489,7 @@ export function StaffCandidateDetailPage() {
                 Posunúť ďalej
               </Button>
           )}
-          {!isAdmin && canChangeStatus && application.status !== 'prijatý' && application.status !== 'odmietnutý' && (
+          {!canCorrectStatus && allowedStatuses.includes('odmietnutý') && (
               <Button
                 appearance="secondary"
                 size="small"
@@ -667,7 +663,7 @@ export function StaffCandidateDetailPage() {
         />
       )}
 
-      {!isAdmin && canChangeStatus && isAdvanceOpen && statusTarget && (
+      {!canCorrectStatus && canChangeStatus && isAdvanceOpen && statusTarget && (
         <Dialog
           open={isAdvanceOpen}
           onOpenChange={(_, data) => {
@@ -746,7 +742,7 @@ export function StaffCandidateDetailPage() {
         </Dialog>
       )}
 
-      {!isAdmin && canChangeStatus && isRejectOpen && (
+      {!canCorrectStatus && allowedStatuses.includes('odmietnutý') && isRejectOpen && (
         <Dialog
           open={isRejectOpen}
           onOpenChange={(_, data) => {
@@ -813,11 +809,11 @@ export function StaffCandidateDetailPage() {
         </Dialog>
       )}
 
-      {isAdmin && isStatusEditOpen && (
+      {canCorrectStatus && isStatusEditOpen && (
         <Dialog
           open={isStatusEditOpen}
           onOpenChange={(_, data) => {
-            if (!data.open && !changeApplicationStatus.isPending) {
+            if (!data.open && !correctApplicationStatus.isPending) {
               setIsStatusEditOpen(false)
             }
           }}
@@ -853,7 +849,7 @@ export function StaffCandidateDetailPage() {
                         key={status}
                         appearance="secondary"
                         onClick={() => void saveStatus(status)}
-                        disabled={changeApplicationStatus.isPending}
+                        disabled={correctApplicationStatus.isPending}
                       >
                         {applicationStatusLabels[status]}
                       </Button>
@@ -879,6 +875,34 @@ export function StaffCandidateDetailPage() {
           </DialogSurface>
         </Dialog>
       )}
+
+      <Dialog open={isHistoryOpen} onOpenChange={(_, data) => setIsHistoryOpen(data.open)}>
+        <DialogSurface style={{ maxWidth: '600px', width: '90vw', padding: 0 }}>
+          <DialogBody style={{ gap: 0 }}>
+            <DialogTitle style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0', padding: '18px 24px' }}>
+              História stavu
+            </DialogTitle>
+            <DialogContent style={{ display: 'grid', gap: '10px', padding: '20px 24px' }}>
+              {historyPending && <Spinner label="Načítava sa história…" />}
+              {historyError && <MessageBar intent="error"><MessageBarBody>{problemMessage(historyError as Error)}</MessageBarBody></MessageBar>}
+              {!historyPending && !historyError && statusHistory?.items.length === 0 && (
+                <p style={{ margin: 0, color: '#64748B' }}>Zatiaľ bez zmien stavu.</p>
+              )}
+              {statusHistory?.items.map((item) => (
+                <div key={item.id} style={{ display: 'grid', gap: '6px', padding: '12px', borderRadius: '8px', backgroundColor: '#F1F5F9' }}>
+                  <strong>{applicationStatusLabels[item.fromStatus]} → {applicationStatusLabels[item.toStatus]}</strong>
+                  <span style={{ fontSize: '13px', color: '#64748B' }}>
+                    {new Date(item.changedAt).toLocaleString('sk-SK')} · {item.changedByName} · {item.changedByRole}{item.isCorrection ? ' · oprava' : ''}
+                  </span>
+                </div>
+              ))}
+            </DialogContent>
+            <DialogActions style={{ justifyContent: 'flex-end', padding: '14px 24px', backgroundColor: '#F8FAFC' }}>
+              <Button appearance="secondary" onClick={() => setIsHistoryOpen(false)}>Zavrieť</Button>
+            </DialogActions>
+          </DialogBody>
+        </DialogSurface>
+      </Dialog>
     </div>
   )
 }
