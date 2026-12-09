@@ -33,6 +33,7 @@ import {
   useDeleteApplicationDocument,
   useFileDownloadUrl,
   useUpdateApplication,
+  applicationStatuses,
   type ApplicationDetail,
   type ApplicationStatus,
 } from '../../../features/recruitment/applications.ts'
@@ -327,6 +328,7 @@ export function StaffCandidateDetailPage() {
   const [isUploadOpen, setIsUploadOpen] = useState(false)
   const [isAdvanceOpen, setIsAdvanceOpen] = useState(false)
   const [isRejectOpen, setIsRejectOpen] = useState(false)
+  const [isStatusEditOpen, setIsStatusEditOpen] = useState(false)
   const [statusTarget, setStatusTarget] = useState<ApplicationStatus | null>(null)
   const [statusError, setStatusError] = useState<string | null>(null)
 
@@ -392,6 +394,7 @@ export function StaffCandidateDetailPage() {
       })
       setIsAdvanceOpen(false)
       setIsRejectOpen(false)
+      setIsStatusEditOpen(false)
       setStatusTarget(null)
       await Promise.all([
         refetch(),
@@ -432,7 +435,7 @@ export function StaffCandidateDetailPage() {
         <Tab value="evaluations">Hodnotenia</Tab>
       </TabList>
 
-      {(canEdit || canChangeStatus) && (
+      {(canEdit || canChangeStatus || isAdmin) && (
         <div
           style={{
             display: 'flex',
@@ -449,7 +452,27 @@ export function StaffCandidateDetailPage() {
           >
             História stavu
           </Button>
-          {canChangeStatus && nextStatus && (
+          {isAdmin && (
+            <Button
+              appearance="primary"
+              size="small"
+              style={{
+                backgroundColor: '#C2410C',
+                color: '#FFFFFF',
+                border: 'none',
+                fontWeight: 600,
+                padding: '5px 12px',
+                borderRadius: '6px',
+              }}
+              onClick={() => {
+                setStatusError(null)
+                setIsStatusEditOpen(true)
+              }}
+            >
+              Opraviť stav
+            </Button>
+          )}
+          {!isAdmin && canChangeStatus && nextStatus && (
               <Button
                 appearance="primary"
                 size="small"
@@ -470,7 +493,7 @@ export function StaffCandidateDetailPage() {
                 Posunúť ďalej
               </Button>
           )}
-          {canChangeStatus && application.status !== 'prijatý' && application.status !== 'odmietnutý' && (
+          {!isAdmin && canChangeStatus && application.status !== 'prijatý' && application.status !== 'odmietnutý' && (
               <Button
                 appearance="secondary"
                 size="small"
@@ -644,7 +667,7 @@ export function StaffCandidateDetailPage() {
         />
       )}
 
-      {canChangeStatus && isAdvanceOpen && statusTarget && (
+      {!isAdmin && canChangeStatus && isAdvanceOpen && statusTarget && (
         <Dialog
           open={isAdvanceOpen}
           onOpenChange={(_, data) => {
@@ -723,7 +746,7 @@ export function StaffCandidateDetailPage() {
         </Dialog>
       )}
 
-      {canChangeStatus && isRejectOpen && (
+      {!isAdmin && canChangeStatus && isRejectOpen && (
         <Dialog
           open={isRejectOpen}
           onOpenChange={(_, data) => {
@@ -783,6 +806,73 @@ export function StaffCandidateDetailPage() {
                   disabled={changeApplicationStatus.isPending}
                 >
                   {changeApplicationStatus.isPending ? 'Ukladá sa…' : 'Potvrdiť odmietnutie'}
+                </Button>
+              </DialogActions>
+            </DialogBody>
+          </DialogSurface>
+        </Dialog>
+      )}
+
+      {isAdmin && isStatusEditOpen && (
+        <Dialog
+          open={isStatusEditOpen}
+          onOpenChange={(_, data) => {
+            if (!data.open && !changeApplicationStatus.isPending) {
+              setIsStatusEditOpen(false)
+            }
+          }}
+        >
+          <DialogSurface style={{ maxWidth: '560px', width: '90vw', padding: 0, overflow: 'hidden' }}>
+            <DialogBody style={{ gap: 0 }}>
+              <DialogTitle
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderBottom: '1px solid #E2E8F0',
+                  padding: '18px 24px',
+                }}
+              >
+                Opraviť stav kandidáta
+              </DialogTitle>
+              <DialogContent style={{ display: 'grid', gap: '8px', padding: '20px 24px' }}>
+                <p style={{ margin: '0 0 4px', fontSize: '13px', color: '#64748B' }}>
+                  Vyberte cieľový stav. Kliknutím uložíte opravu do histórie.
+                </p>
+                <strong style={{ fontSize: '14px', color: '#0F172A' }}>
+                  {applicationStatusLabels[application.status]}
+                </strong>
+                {statusError && (
+                  <MessageBar intent="error">
+                    <MessageBarBody>{statusError}</MessageBarBody>
+                  </MessageBar>
+                )}
+                <div style={{ display: 'grid', justifyItems: 'start', gap: '8px' }}>
+                  {applicationStatuses
+                    .filter((status) => status !== application.status)
+                    .map((status) => (
+                      <Button
+                        key={status}
+                        appearance="secondary"
+                        onClick={() => void saveStatus(status)}
+                        disabled={changeApplicationStatus.isPending}
+                      >
+                        {applicationStatusLabels[status]}
+                      </Button>
+                    ))}
+                </div>
+              </DialogContent>
+              <DialogActions
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderTop: '1px solid #E2E8F0',
+                  padding: '14px 24px',
+                }}
+              >
+                <Button
+                  appearance="secondary"
+                  onClick={() => setIsStatusEditOpen(false)}
+                  disabled={changeApplicationStatus.isPending}
+                >
+                  Zrušiť
                 </Button>
               </DialogActions>
             </DialogBody>
