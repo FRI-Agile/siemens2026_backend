@@ -9,3 +9,10 @@
 # in only through smallstep/certificates, its internal CA and ACME server, which configs_production does not enable
 # (no acme_server, pki or tls internal). Drop once a fix exists — review by 2027-01-11
 CVE-2026-116587
+
+# libc6 2.39-0ubuntu8.12 in the API image's base (mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra, built
+# 2026-12-08); fixed in 2.39-0ubuntu8.13, which Microsoft has not yet rebuilt the image with, and a chiseled image has
+# no apt to upgrade it. Local privilege escalation only through AT_SECURE (setuid/setgid) programs via OUTPUT_CHARSET;
+# the image has no setuid/setgid binaries and no shell, and runs as non-root (UID 1654). Drop once the base image
+# ships 8.13 — review by 2026-12-17
+CVE-2026-136270

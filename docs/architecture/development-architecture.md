@@ -71,7 +71,7 @@ MSBuild uses the nearest `Directory.*.props` file, so `Api/` is self-contained: 
 
 - `net10.0`, nullable reference types, implicit usings, latest C# version.
 - `UseArtifactsOutput`: build output goes to `artifacts/` (root) and `Api/artifacts/` instead of `bin/` and `obj/` in each project.
-- `CentralPackageTransitivePinning` and `NuGetAuditMode=all`: transitive packages are audited too, and a vulnerable one is pinned to a fixed version in `Directory.Packages.props`.
+- `CentralPackageTransitivePinningEnabled` and `NuGetAuditMode=all`: transitive packages are audited too, and a vulnerable one is pinned to a fixed version in `Directory.Packages.props`.
 - Code style is enforced during the build with the `latest-recommended` analyzer set.
 
 Build either solution from the repository root:

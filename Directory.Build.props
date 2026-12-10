@@ -7,7 +7,7 @@
 
     <UseArtifactsOutput>true</UseArtifactsOutput>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <CentralPackageTransitivePinning>true</CentralPackageTransitivePinning>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
 
     <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
