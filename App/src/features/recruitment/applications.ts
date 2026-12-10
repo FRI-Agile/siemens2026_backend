@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { request } from '../../shared/api/http.ts'
+import { ApiError, request } from '../../shared/api/http.ts'
 import { useCommand } from '../../shared/api/useCommand.ts'
 import { getAccessToken } from '../../shared/auth/staffAuth.ts'
 import { useStaffAuth } from '../../shared/auth/StaffAuthContext.ts'
@@ -211,7 +211,11 @@ export function useFileDownloadUrl(fileId: string | null | undefined) {
       )
     },
     enabled: Boolean(fileId),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 0,
+    refetchInterval: (query) =>
+      query.state.data || (query.state.error && !(query.state.error instanceof ApiError && query.state.error.status === 404))
+        ? false
+        : 5000,
   })
 }
 
@@ -318,7 +322,7 @@ export function useDeleteApplicationDocument() {
       idempotencyKey,
     ) => {
       const accessToken = await getAccessToken(auth)
-      return request<undefined>(
+      return request<{ fileId: string; fileName: string }>(
         `/api/v1/recruitment/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(documentId)}`,
         {
           method: 'DELETE',

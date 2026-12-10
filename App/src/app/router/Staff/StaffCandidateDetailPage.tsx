@@ -661,6 +661,7 @@ export function StaffCandidateDetailPage() {
             setRecentUploadNames((current) => ({ ...current, [fileId]: fileName }))
             setIsUploadOpen(false)
             void refetch()
+            void queryClient.invalidateQueries({ queryKey: ['files'] })
           }}
           styles={styles}
         />
