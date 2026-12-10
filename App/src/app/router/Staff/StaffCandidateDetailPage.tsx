@@ -1075,7 +1075,14 @@ function DocumentRow({
             }
           }}
         >
-          <DialogSurface>
+          <DialogSurface
+            backdrop={{
+              style: {
+                top: 'var(--app-header-height, 72px)',
+                height: 'calc(100% - var(--app-header-height, 72px))',
+              },
+            }}
+          >
             <DialogBody>
               <DialogTitle>Odstrániť dokument</DialogTitle>
               <DialogContent>

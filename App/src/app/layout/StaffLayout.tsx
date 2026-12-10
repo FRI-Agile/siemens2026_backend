@@ -14,14 +14,16 @@ const useStyles = makeStyles({
   root: {
     minHeight: '100vh',
     backgroundColor: '#F1F3F5',
-    // What a page's own sticky bar needs to sit under the header and hide what scrolls beneath it.
+    // Shared layout offsets for fixed staff header, sidebar, and page bars.
     '--app-header-height': '72px',
     '--app-background': '#F1F3F5',
   },
   header: {
-    position: 'sticky',
+    position: 'fixed',
     top: 0,
-    zIndex: 100,
+    left: 0,
+    right: 0,
+    zIndex: 1000,
     display: 'flex',
     alignItems: 'center',
     minHeight: '72px',
@@ -32,6 +34,7 @@ const useStyles = makeStyles({
   body: {
     display: 'flex',
     minHeight: 'calc(100vh - 72px)',
+    paddingTop: '72px',
   },
   sidebar: {
     position: 'fixed',
