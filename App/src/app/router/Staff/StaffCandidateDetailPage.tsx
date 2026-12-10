@@ -214,6 +214,11 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground3,
     marginTop: '2px',
   },
+  processingMessage: {
+    display: 'inline-block',
+    width: '12ch',
+    whiteSpace: 'pre',
+  },
   docActions: {
     display: 'flex',
     gap: '8px',
@@ -935,6 +940,15 @@ function DocumentRow({
   const [isDocxOpen, setIsDocxOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [processingDots, setProcessingDots] = useState(0)
+
+  useEffect(() => {
+    if (fileInfo) return
+    const timer = window.setInterval(() => {
+      setProcessingDots((dots) => (dots + 1) % 4)
+    }, 500)
+    return () => window.clearInterval(timer)
+  }, [fileInfo])
 
   const isDocx =
     fileInfo?.fileName?.toLowerCase().endsWith('.docx') ||
@@ -1032,8 +1046,8 @@ function DocumentRow({
             )}
             {!fileInfo?.url && (
               <>
-                <span style={{ fontSize: '12px', color: tokens.colorNeutralForeground3 }}>
-                  Spracováva sa…
+                <span className={styles.processingMessage} style={{ fontSize: '12px', color: tokens.colorNeutralForeground3 }}>
+                  {'Spracováva sa'}{'.'.repeat(processingDots)}
                 </span>
                 {canEdit && (
                   <button
