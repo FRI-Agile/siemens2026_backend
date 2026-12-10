@@ -325,6 +325,7 @@ export function StaffCandidateDetailPage() {
   const [activeTab, setActiveTab] = useState<'info' | 'documents' | 'evaluations'>('info')
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isUploadOpen, setIsUploadOpen] = useState(false)
+  const [recentUploadNames, setRecentUploadNames] = useState<Record<string, string>>({})
   const [isAdvanceOpen, setIsAdvanceOpen] = useState(false)
   const [isRejectOpen, setIsRejectOpen] = useState(false)
   const [isStatusEditOpen, setIsStatusEditOpen] = useState(false)
@@ -619,6 +620,7 @@ export function StaffCandidateDetailPage() {
                     doc={doc}
                     styles={styles}
                     canEdit={canEdit}
+                    fallbackFileName={recentUploadNames[doc.fileId]}
                     onDeleted={() => void refetch()}
                   />
                 ))}
@@ -655,7 +657,8 @@ export function StaffCandidateDetailPage() {
           documents={application.documents}
           open={isUploadOpen}
           onClose={() => setIsUploadOpen(false)}
-          onSuccess={() => {
+          onSuccess={(fileId, fileName) => {
+            setRecentUploadNames((current) => ({ ...current, [fileId]: fileName }))
             setIsUploadOpen(false)
             void refetch()
           }}
@@ -914,12 +917,14 @@ function DocumentRow({
   doc,
   styles,
   canEdit,
+  fallbackFileName,
   onDeleted,
 }: {
   applicationId: string
   doc: { id: string; type: string; fileId: string; createdAt: string }
   styles: ReturnType<typeof useStyles>
   canEdit: boolean
+  fallbackFileName?: string
   onDeleted: () => void
 }) {
   const { data: fileInfo } = useFileDownloadUrl(doc.fileId)
@@ -972,7 +977,7 @@ function DocumentRow({
     }
   }
 
-  const displayFileName = fileInfo?.fileName ?? `${doc.type}.pdf`
+  const displayFileName = fileInfo?.fileName ?? fallbackFileName ?? `${doc.type}.pdf`
 
   return (
     <>
@@ -1368,7 +1373,7 @@ function UploadDocumentDialog({
   documents: ApplicationDetail['documents']
   open: boolean
   onClose: () => void
-  onSuccess: () => void
+  onSuccess: (fileId: string, fileName: string) => void
   styles: ReturnType<typeof useStyles>
 }) {
   const addDocument = useAddApplicationDocument()
@@ -1452,12 +1457,12 @@ function UploadDocumentDialog({
     }
 
     try {
-      await addDocument.mutateAsync({
+      const { fileId } = await addDocument.mutateAsync({
         applicationId,
         type: docType,
         file: selectedFile,
       })
-      onSuccess()
+      onSuccess(fileId, selectedFile.name)
     } catch (error) {
       setValidationError(problemMessage(error as Error))
     }

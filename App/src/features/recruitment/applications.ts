@@ -338,6 +338,11 @@ interface UploadIntent {
   uploadHeaders: Record<string, string>
 }
 
+export interface AddedApplicationDocument {
+  fileId: string
+  fileName: string
+}
+
 /**
  * Attach a document to a candidate in 3 steps per docs/api/files/files.md:
  * 1. Request presigned upload URL (`POST /api/v1/files/uploads`)
@@ -380,7 +385,7 @@ export function useAddApplicationDocument() {
       }
 
       const accessToken = await getAccessToken(auth)
-      return request<undefined>(
+      const added = await request<{ fileId: string; fileName: string }>(
         `/api/v1/recruitment/applications/${encodeURIComponent(applicationId)}/documents`,
         {
           method: 'POST',
@@ -395,6 +400,7 @@ export function useAddApplicationDocument() {
           idempotencyKey,
         },
       )
+      return { fileId: added.fileId, fileName: added.fileName } satisfies AddedApplicationDocument
     },
   )
 }
