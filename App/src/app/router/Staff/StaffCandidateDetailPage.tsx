@@ -712,7 +712,7 @@ export function StaffCandidateDetailPage() {
                 <Button
                   appearance="secondary"
                   size="small"
-                  style={{ padding: '2px 12px' }}
+                  style={{ minHeight: '28px', padding: '0 10px', lineHeight: '20px' }}
                   onClick={() => {
                     setIsAdvanceOpen(false)
                     setStatusTarget(null)
@@ -729,7 +729,9 @@ export function StaffCandidateDetailPage() {
                     color: '#FFFFFF',
                     border: 'none',
                     fontWeight: 600,
-                    padding: '2px 12px',
+                    minHeight: '28px',
+                    padding: '0 10px',
+                    lineHeight: '20px',
                   }}
                   onClick={() => void saveStatus(statusTarget)}
                   disabled={changeApplicationStatus.isPending}
