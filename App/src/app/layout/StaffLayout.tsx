@@ -3,7 +3,6 @@ import { Button, makeStyles, Text } from '@fluentui/react-components'
 import {
   BriefcaseRegular,
   HomeRegular,
-  PeopleRegular,
   PersonCircleRegular,
   SignOutRegular,
 } from '@fluentui/react-icons'
@@ -192,29 +191,6 @@ export function StaffLayout() {
                     aria-hidden="true"
                   />
                   Pracovné pozície
-                </>
-              )}
-            </NavLink>
-            <NavLink
-              to="/staff/users"
-              className={({ isActive }) =>
-                `${styles.navigationLink} ${
-                  isActive ? styles.activeNavigationLink : ''
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <PeopleRegular
-                    className={`${styles.navigationIcon} ${
-                      isActive ? styles.activeNavigationIcon : ''
-                    }`}
-                    style={{
-                      color: isActive ? '#F59E0B' : '#9CA3AF',
-                    }}
-                    aria-hidden="true"
-                  />
-                  Užívateľia
                 </>
               )}
             </NavLink>
