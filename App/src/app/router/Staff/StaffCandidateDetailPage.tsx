@@ -29,15 +29,20 @@ import { renderAsync } from 'docx-preview'
 import {
   useAddApplicationDocument,
   useApplication,
+  useApplicationEvaluations,
   useApplicationStatusHistory,
   useChangeApplicationStatus,
   useCorrectApplicationStatus,
   useDeleteApplicationDocument,
+  useDeleteApplicationEvaluation,
+  useEvaluateApplication,
+  useUpdateApplicationEvaluation,
   useFileDownloadUrl,
   useUpdateApplication,
   applicationStatuses,
   type ApplicationDetail,
   type ApplicationStatus,
+  type EvaluationRecommendation,
 } from '../../../features/recruitment/applications.ts'
 import { useManagedJobPost } from '../../../features/recruitment/managedJobPosts.ts'
 import { ApplicationStatusBadge } from '../../../features/recruitment/StatusBadge.tsx'
@@ -436,7 +441,7 @@ export function StaffCandidateDetailPage() {
         <Tab value="evaluations">Hodnotenia</Tab>
       </TabList>
 
-      {(canEdit || canChangeStatus || canCorrectStatus) && (
+      {activeTab === 'info' && (canEdit || canChangeStatus || canCorrectStatus) && (
         <div
           style={{
             display: 'flex',
@@ -479,7 +484,7 @@ export function StaffCandidateDetailPage() {
                 appearance="primary"
                 size="small"
                 style={{
-                  backgroundColor: '#C2410C',
+                  backgroundColor: '#0B9877',
                   color: '#FFFFFF',
                   border: 'none',
                   fontWeight: 600,
@@ -636,12 +641,19 @@ export function StaffCandidateDetailPage() {
       )}
 
       {activeTab === 'evaluations' && (
-        <div className={styles.card}>
-          <h2 className={styles.cardHeading}>Hodnotenia</h2>
-          <div className={styles.emptyState}>
-            Zatiaľ neboli pridané žiadne hodnotenia.
-          </div>
-        </div>
+        <CandidateEvaluationsCard
+          applicationId={application.id}
+          canEvaluate={
+            Boolean(me?.roles.includes('Admin')) ||
+            (Boolean(me?.roles.includes('Recruiter')) &&
+              Boolean(post?.recruiterId) &&
+              post?.recruiterId === me?.id) ||
+            (Boolean(me?.roles.includes('HiringManager')) &&
+              Boolean(post?.hiringManagerId) &&
+              post?.hiringManagerId === me?.id)
+          }
+          styles={styles}
+        />
       )}
 
       {isEditOpen && (
@@ -1616,5 +1628,477 @@ function UploadDocumentDialog({
         </DialogBody>
       </DialogSurface>
     </Dialog>
+  )
+}
+
+function CandidateEvaluationsCard({
+  applicationId,
+  canEvaluate,
+  styles,
+}: {
+  applicationId: string
+  canEvaluate: boolean
+  styles: ReturnType<typeof useStyles>
+}) {
+  const { data, isPending, error, refetch } = useApplicationEvaluations(applicationId)
+  const evaluate = useEvaluateApplication()
+  const updateEvaluation = useUpdateApplicationEvaluation()
+  const deleteEvaluation = useDeleteApplicationEvaluation()
+
+  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+
+  const [score, setScore] = useState<1 | 2 | 3 | 4 | 5 | null>(null)
+  const [recommendation, setRecommendation] = useState<EvaluationRecommendation | ''>('')
+  const [comment, setComment] = useState('')
+  const [formError, setFormError] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  const evaluations = data?.items ?? []
+  const myEvaluation = evaluations.find((e) => e.isMine)
+  const averageScore =
+    data?.averageRating != null ? data.averageRating.toFixed(1).replace('.', ',') : null
+  const busy = evaluate.isPending || updateEvaluation.isPending
+
+  function openCreateForm() {
+    setScore(null)
+    setRecommendation('')
+    setComment('')
+    setFormError(null)
+    setIsFormOpen(true)
+  }
+
+  function openEditForm() {
+    if (!myEvaluation) return
+    setScore(myEvaluation.rating as 1 | 2 | 3 | 4 | 5)
+    setRecommendation(myEvaluation.recommendation)
+    setComment(myEvaluation.comment)
+    setFormError(null)
+    setIsFormOpen(true)
+  }
+
+  async function handleSaveEvaluation() {
+    setFormError(null)
+    if (!score) {
+      setFormError('Vyberte číselné hodnotenie od 1 do 5.')
+      return
+    }
+    if (!recommendation) {
+      setFormError('Vyberte odporúčanie do ďalšieho kola.')
+      return
+    }
+    if (!comment.trim()) {
+      setFormError('Vyplňte slovné hodnotenie kandidáta.')
+      return
+    }
+
+    try {
+      if (myEvaluation) {
+        await updateEvaluation.mutateAsync({
+          applicationId,
+          evaluationId: myEvaluation.id,
+          rating: score,
+          recommendation,
+          comment: comment.trim(),
+          version: myEvaluation.version,
+        })
+      } else {
+        await evaluate.mutateAsync({
+          applicationId,
+          rating: score,
+          recommendation,
+          comment: comment.trim(),
+        })
+      }
+      setIsFormOpen(false)
+      void refetch()
+    } catch (err) {
+      setFormError(problemMessage(err as Error))
+    }
+  }
+
+  async function handleDeleteEvaluation() {
+    if (!myEvaluation) return
+    setDeleteError(null)
+    try {
+      await deleteEvaluation.mutateAsync({
+        applicationId,
+        evaluationId: myEvaluation.id,
+      })
+      setIsDeleteOpen(false)
+      void refetch()
+    } catch (err) {
+      setDeleteError(problemMessage(err as Error))
+    }
+  }
+
+  return (
+    <div className={styles.card}>
+      <h2 className={styles.cardHeading}>Hodnotenia kandidáta</h2>
+
+      {isPending ? (
+        <div className={styles.emptyState}>Načítava sa…</div>
+      ) : error ? (
+        <MessageBar intent="error">
+          <MessageBarBody>Hodnotenia sa nepodarilo načítať.</MessageBarBody>
+        </MessageBar>
+      ) : evaluations.length === 0 ? (
+        <div className={styles.emptyState}>
+          Kandidát zatiaľ nebol hodnotený.
+        </div>
+      ) : (
+        <>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
+            <span style={{ fontSize: '26px', fontWeight: 700, color: '#C2410C' }}>
+              {averageScore} / 5
+            </span>
+            <span style={{ fontSize: '13px', color: '#64748B' }}>
+              Priemer hodnotení Recruiterov a HireManagerov
+            </span>
+          </div>
+
+          <div style={{ display: 'grid', gap: '12px', minWidth: 0 }}>
+            {evaluations.map((ev) => (
+              <div
+                key={ev.id}
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderRadius: '8px',
+                  padding: '16px 20px',
+                  display: 'grid',
+                  gap: '8px',
+                  minWidth: 0,
+                  maxWidth: '100%',
+                  boxSizing: 'border-box',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '12px',
+                    minWidth: 0,
+                  }}
+                >
+                  <span style={{ fontWeight: 700, fontSize: '14px', color: '#0F172A' }}>
+                    {ev.createdByName} {ev.isMine ? '(vy)' : ''}
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexShrink: 0 }}>
+                    <span style={{ fontSize: '12px', color: '#64748B' }}>
+                      {ev.createdByRole === 'HiringManager' ? 'HireManager' : ev.createdByRole}
+                    </span>
+                    <span style={{ fontWeight: 700, fontSize: '14px', color: '#C2410C' }}>
+                      {ev.rating} / 5
+                    </span>
+                  </div>
+                </div>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: '13px',
+                    color: '#475569',
+                    lineHeight: 1.5,
+                    overflowWrap: 'anywhere',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {ev.comment}
+                </p>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {canEvaluate && !isPending && !error && (
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          {!myEvaluation ? (
+            <Button
+              className={styles.primaryButton}
+              size="small"
+              style={{ padding: '5px 14px' }}
+              onClick={openCreateForm}
+            >
+              Pridať hodnotenie
+            </Button>
+          ) : (
+            <>
+              <Button
+                appearance="secondary"
+                size="small"
+                style={{ padding: '5px 14px', borderRadius: '6px' }}
+                onClick={openEditForm}
+              >
+                Upraviť moje hodnotenie
+              </Button>
+              <Button
+                appearance="secondary"
+                size="small"
+                style={{
+                  backgroundColor: '#FEE2E2',
+                  color: '#B91C1C',
+                  border: 'none',
+                  fontWeight: 600,
+                  padding: '5px 14px',
+                  borderRadius: '6px',
+                }}
+                onClick={() => {
+                  setDeleteError(null)
+                  setIsDeleteOpen(true)
+                }}
+              >
+                Odstrániť moje hodnotenie
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+
+      {isFormOpen && (
+        <Dialog
+          open={isFormOpen}
+          onOpenChange={(_, data) => {
+            if (!data.open && !busy) setIsFormOpen(false)
+          }}
+        >
+          <DialogSurface style={{ maxWidth: '500px', width: '92vw', padding: 0, overflow: 'hidden' }}>
+            <DialogBody style={{ gap: 0 }}>
+              <DialogTitle
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderBottom: '1px solid #E2E8F0',
+                  padding: '18px 24px',
+                }}
+              >
+                {myEvaluation ? 'Upraviť hodnotenie' : 'Pridať hodnotenie'}
+              </DialogTitle>
+              <DialogContent style={{ display: 'grid', gap: '16px', padding: '20px 24px' }}>
+                {formError && (
+                  <MessageBar intent="error">
+                    <MessageBarBody>{formError}</MessageBarBody>
+                  </MessageBar>
+                )}
+
+                <div style={{ display: 'grid', gap: '8px' }}>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      color: '#64748B',
+                      letterSpacing: '0.04em',
+                    }}
+                  >
+                    HODNOTENIE OD 1 DO 5 *
+                  </span>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    {([1, 2, 3, 4, 5] as const).map((num) => {
+                      const active = score === num
+                      return (
+                        <button
+                          key={num}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setScore(num)}
+                          style={{
+                            width: '38px',
+                            height: '38px',
+                            borderRadius: '6px',
+                            border: active ? '1px solid #C2410C' : '1px solid #E2E8F0',
+                            backgroundColor: active ? '#FFF7ED' : '#FFFFFF',
+                            color: active ? '#C2410C' : '#0F172A',
+                            fontWeight: 700,
+                            fontSize: '14px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {num}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <span style={{ fontSize: '12px', color: '#64748B' }}>
+                    Vyberte známku od 1 (najmenej) do 5 (najviac).
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gap: '6px' }}>
+                  <label
+                    htmlFor="eval-recommendation"
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      color: '#64748B',
+                      letterSpacing: '0.04em',
+                    }}
+                  >
+                    ODPORÚČANIE DO ĎALŠIEHO KOLA *
+                  </label>
+                  <select
+                    id="eval-recommendation"
+                    value={recommendation}
+                    disabled={busy}
+                    onChange={(e) =>
+                      setRecommendation(e.target.value as EvaluationRecommendation | '')
+                    }
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      backgroundColor: '#FFFFFF',
+                      border: '1px solid #E2E8F0',
+                      fontSize: '14px',
+                      color: '#0F172A',
+                      width: '100%',
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <option value="">Vyberte odporúčanie</option>
+                    <option value="odporúčam pokračovať">Odporúčam pokračovať</option>
+                    <option value="neodporúčam pokračovať">Neodporúčam pokračovať</option>
+                  </select>
+                </div>
+
+                <div style={{ display: 'grid', gap: '6px' }}>
+                  <label
+                    htmlFor="eval-comment"
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      color: '#64748B',
+                      letterSpacing: '0.04em',
+                    }}
+                  >
+                    SLOVNÉ HODNOTENIE *
+                  </label>
+                  <textarea
+                    id="eval-comment"
+                    rows={4}
+                    disabled={busy}
+                    placeholder="Napíšte, ako hodnotíte kandidáta."
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '6px',
+                      backgroundColor: '#FFFFFF',
+                      border: '1px solid #E2E8F0',
+                      fontSize: '14px',
+                      color: '#0F172A',
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      resize: 'vertical',
+                      fontFamily: 'inherit',
+                    }}
+                  />
+                </div>
+              </DialogContent>
+              <DialogActions
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderTop: '1px solid #E2E8F0',
+                  padding: '14px 24px',
+                }}
+              >
+                <Button
+                  appearance="secondary"
+                  size="small"
+                  style={{ padding: '3px 12px' }}
+                  disabled={busy}
+                  onClick={() => setIsFormOpen(false)}
+                >
+                  Zrušiť
+                </Button>
+                <Button
+                  className={styles.primaryButton}
+                  size="small"
+                  style={{ padding: '3px 12px' }}
+                  disabled={busy}
+                  onClick={() => void handleSaveEvaluation()}
+                >
+                  {busy ? 'Ukladá sa…' : 'Uložiť hodnotenie'}
+                </Button>
+              </DialogActions>
+            </DialogBody>
+          </DialogSurface>
+        </Dialog>
+      )}
+
+      {isDeleteOpen && (
+        <Dialog
+          open={isDeleteOpen}
+          onOpenChange={(_, data) => {
+            if (!data.open && !deleteEvaluation.isPending) setIsDeleteOpen(false)
+          }}
+        >
+          <DialogSurface style={{ maxWidth: '460px', width: '90vw', padding: 0, overflow: 'hidden' }}>
+            <DialogBody style={{ gap: 0 }}>
+              <DialogTitle
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderBottom: '1px solid #E2E8F0',
+                  padding: '18px 24px',
+                }}
+              >
+                Odstrániť moje hodnotenie?
+              </DialogTitle>
+              <DialogContent style={{ padding: '20px 24px', display: 'grid', gap: '12px' }}>
+                {deleteError && (
+                  <MessageBar intent="error">
+                    <MessageBarBody>{deleteError}</MessageBarBody>
+                  </MessageBar>
+                )}
+                <p style={{ margin: 0, fontSize: '13px', color: '#64748B', lineHeight: 1.5 }}>
+                  Naozaj chcete odstrániť svoje hodnotenie tohto kandidáta? Odstráni sa
+                  známka aj slovné hodnotenie.
+                </p>
+              </DialogContent>
+              <DialogActions
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderTop: '1px solid #E2E8F0',
+                  padding: '14px 24px',
+                }}
+              >
+                <Button
+                  appearance="secondary"
+                  size="small"
+                  style={{
+                    padding: '1px 14px',
+                    minHeight: '22px',
+                    height: '22px',
+                    width: 'auto',
+                    whiteSpace: 'nowrap',
+                  }}
+                  disabled={deleteEvaluation.isPending}
+                  onClick={() => setIsDeleteOpen(false)}
+                >
+                  Zrušiť
+                </Button>
+                <Button
+                  appearance="secondary"
+                  size="small"
+                  style={{
+                    backgroundColor: '#FEE2E2',
+                    color: '#B91C1C',
+                    border: 'none',
+                    fontWeight: 600,
+                    padding: '1px 14px',
+                    minHeight: '22px',
+                    height: '22px',
+                    width: 'auto',
+                    maxWidth: 'none',
+                    whiteSpace: 'nowrap',
+                  }}
+                  disabled={deleteEvaluation.isPending}
+                  onClick={() => void handleDeleteEvaluation()}
+                >
+                  {deleteEvaluation.isPending ? 'Odstraňuje sa…' : 'Odstrániť hodnotenie'}
+                </Button>
+              </DialogActions>
+            </DialogBody>
+          </DialogSurface>
+        </Dialog>
+      )}
+    </div>
   )
 }

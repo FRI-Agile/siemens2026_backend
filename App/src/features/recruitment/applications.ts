@@ -449,3 +449,149 @@ export function useJobPostApplications(
     placeholderData: keepPreviousData,
   })
 }
+
+export type EvaluationRecommendation =
+  | 'odporúčam pokračovať'
+  | 'neodporúčam pokračovať'
+
+export interface ApplicationEvaluationItem {
+  id: string
+  rating: number
+  recommendation: EvaluationRecommendation
+  comment: string
+  createdAt: string
+  createdBy: string
+  createdByName: string
+  createdByRole: string
+  updatedAt: string | null
+  version: number
+  isMine: boolean
+}
+
+export interface ApplicationEvaluationsResponse {
+  applicationId: string
+  averageRating: number | null
+  count: number
+  items: ApplicationEvaluationItem[]
+}
+
+/** `GET /api/v1/recruitment/applications/{applicationId}/evaluations` */
+export function useApplicationEvaluations(applicationId: string) {
+  const auth = useStaffAuth()
+
+  return useQuery({
+    queryKey: ['recruitment', 'applications', applicationId, 'evaluations'],
+    queryFn: async ({ signal }) =>
+      request<ApplicationEvaluationsResponse>(
+        `/api/v1/recruitment/applications/${encodeURIComponent(applicationId)}/evaluations`,
+        {
+          headers: { Authorization: `Bearer ${await getAccessToken(auth)}` },
+          signal,
+        },
+      ),
+    enabled: Boolean(applicationId),
+  })
+}
+
+/** `POST /api/v1/recruitment/applications/{applicationId}/evaluations` */
+export function useEvaluateApplication() {
+  const auth = useStaffAuth()
+
+  return useCommand(
+    async (
+      {
+        applicationId,
+        rating,
+        recommendation,
+        comment,
+      }: {
+        applicationId: string
+        rating: number
+        recommendation: EvaluationRecommendation
+        comment: string
+      },
+      idempotencyKey,
+    ) => {
+      const accessToken = await getAccessToken(auth)
+      return request<ApplicationEvaluationItem>(
+        `/api/v1/recruitment/applications/${encodeURIComponent(applicationId)}/evaluations`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ rating, recommendation, comment }),
+          idempotencyKey,
+        },
+      )
+    },
+  )
+}
+
+/** `PUT /api/v1/recruitment/applications/{applicationId}/evaluations/{evaluationId}` */
+export function useUpdateApplicationEvaluation() {
+  const auth = useStaffAuth()
+
+  return useCommand(
+    async (
+      {
+        applicationId,
+        evaluationId,
+        rating,
+        recommendation,
+        comment,
+        version,
+      }: {
+        applicationId: string
+        evaluationId: string
+        rating: number
+        recommendation: EvaluationRecommendation
+        comment: string
+        version: number
+      },
+      idempotencyKey,
+    ) => {
+      const accessToken = await getAccessToken(auth)
+      return request<ApplicationEvaluationItem>(
+        `/api/v1/recruitment/applications/${encodeURIComponent(applicationId)}/evaluations/${encodeURIComponent(evaluationId)}`,
+        {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ rating, recommendation, comment, version }),
+          idempotencyKey,
+        },
+      )
+    },
+  )
+}
+
+/** `DELETE /api/v1/recruitment/applications/{applicationId}/evaluations/{evaluationId}` */
+export function useDeleteApplicationEvaluation() {
+  const auth = useStaffAuth()
+
+  return useCommand(
+    async (
+      {
+        applicationId,
+        evaluationId,
+      }: { applicationId: string; evaluationId: string },
+      idempotencyKey,
+    ) => {
+      const accessToken = await getAccessToken(auth)
+      return request<void>(
+        `/api/v1/recruitment/applications/${encodeURIComponent(applicationId)}/evaluations/${encodeURIComponent(evaluationId)}`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+          idempotencyKey,
+        },
+      )
+    },
+  )
+}
