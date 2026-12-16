@@ -50,8 +50,11 @@ public sealed record ListApplicationsQuery
         ApplicationStatuses.Hired, ApplicationStatuses.Rejected)]
     public IReadOnlyList<string> Statuses { get; init; } = [];
 
-    /// <summary><see cref="ApplicationSorts.Newest"/> or <see cref="ApplicationSorts.Oldest"/> first.</summary>
-    [AllowedValues(ApplicationSorts.Newest, ApplicationSorts.Oldest)]
+    /// <summary>
+    /// <see cref="ApplicationSorts.Newest"/> or <see cref="ApplicationSorts.Oldest"/> first, or by
+    /// <see cref="ApplicationSorts.LastName"/> from A to Z.
+    /// </summary>
+    [AllowedValues(ApplicationSorts.Newest, ApplicationSorts.Oldest, ApplicationSorts.LastName)]
     public string Sort { get; init; } = ApplicationSorts.Newest;
 }
 
@@ -65,7 +68,7 @@ public sealed record ListApplicationsResponse(
 /// <param name="PhoneNumber">In E.164 (<c>+421…</c>); <c>null</c> when the applicant gave none.</param>
 /// <param name="Status">Where the application is in the pipeline, e.g. <c>nová žiadosť</c>.</param>
 /// <param name="IsManual">Added by a recruiter or an administrator by hand rather than submitted through the form.</param>
-/// <param name="CreatedAt">When it was submitted or added, which the list is sorted by.</param>
+/// <param name="CreatedAt">When it was submitted or added, which the list is sorted by unless sorted by name.</param>
 public sealed record ApplicationListItem(
     Guid Id, string FirstName, string LastName, string Email, string? PhoneNumber, string Status, bool IsManual,
     DateTimeOffset CreatedAt);

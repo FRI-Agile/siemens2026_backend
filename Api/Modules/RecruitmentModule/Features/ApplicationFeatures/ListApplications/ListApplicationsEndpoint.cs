@@ -13,7 +13,7 @@ namespace RecruitmentModule.Features.ApplicationFeatures.ListApplications;
 
 /// <summary>
 /// <c>POST /api/v1/recruitment/job-posts/{jobPostId}/applications/search</c>: a job post's applicants, a page at a time,
-/// searched, filtered by state and sorted by submission. A read with a body (<c>MapQuery</c>). Any staff role, narrowed
+/// searched, filtered by state and sorted by submission or last name. A read with a body (<c>MapQuery</c>). Any staff role, narrowed
 /// to the posts the caller may work with (<see cref="JobPostAccess"/>); any other post answers <c>404</c>.
 /// </summary>
 internal sealed class ListApplicationsEndpoint : IEndpoint

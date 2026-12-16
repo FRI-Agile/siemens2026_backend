@@ -28,12 +28,25 @@ internal static class ApplicationQueryExtensions
     }
 
     /// <summary>
-    /// <see cref="ApplicationSorts.Newest"/> or <see cref="ApplicationSorts.Oldest"/> first. A v7 id is only ordered to
+    /// The ICU collation for Slovak, so names sort as a Slovak reader expects: accents count only after the letters
+    /// ("Cibula" before "Čech" before "Dubec"), and case does not lead.
+    /// </summary>
+    private const string SlovakCollation = "sk-x-icu";
+
+    /// <summary>
+    /// <see cref="ApplicationSorts.Newest"/> or <see cref="ApplicationSorts.Oldest"/> first, or by
+    /// <see cref="ApplicationSorts.LastName"/> from A to Z (then first name) in Slovak order. A v7 id is only ordered to
     /// the millisecond, so it breaks ties rather than leading; being unique, it keeps the order total, which offset pages
     /// need to neither repeat nor skip an application.
     /// </summary>
     public static IOrderedQueryable<Application> SortedBy(this IQueryable<Application> applications, string sort) =>
-        sort == ApplicationSorts.Oldest
-            ? applications.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
-            : applications.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id);
+        sort switch
+        {
+            ApplicationSorts.Oldest => applications.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id),
+            ApplicationSorts.LastName => applications
+                .OrderBy(a => EF.Functions.Collate(a.LastName, SlovakCollation))
+                .ThenBy(a => EF.Functions.Collate(a.FirstName, SlovakCollation))
+                .ThenBy(a => a.Id),
+            _ => applications.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id),
+        };
 }

@@ -30,7 +30,10 @@ public sealed record ListApplicationsRequest
     /// <example>["predvýber", "pohovor"]</example>
     public IReadOnlyList<string>? Statuses { get; init; }
 
-    /// <summary>By submission: <c>newest</c> first (when left out) or <c>oldest</c> first.</summary>
+    /// <summary>
+    /// By submission, <c>newest</c> first (when left out) or <c>oldest</c> first; or <c>lastName</c>: by the applicant's
+    /// last name from A to Z in Slovak alphabetical order (Č after C, Š after S), then by first name.
+    /// </summary>
     /// <example>newest</example>
     public string? Sort { get; init; }
 }

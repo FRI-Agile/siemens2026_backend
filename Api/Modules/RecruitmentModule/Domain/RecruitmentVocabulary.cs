@@ -139,7 +139,7 @@ public static class ApplicationStatuses
     public const string Rejected = "odmietnutý";
 }
 
-/// <summary>The orders a list of a post's applications can be read in, by when they were submitted.</summary>
+/// <summary>The orders a list of a post's applications can be read in: by when they were submitted, or by name.</summary>
 public static class ApplicationSorts
 {
     /// <summary>Most recently submitted first; the default.</summary>
@@ -147,6 +147,9 @@ public static class ApplicationSorts
 
     /// <summary>First submitted first.</summary>
     public const string Oldest = "oldest";
+
+    /// <summary>By the applicant's last name from A to Z in Slovak alphabetical order, then by first name.</summary>
+    public const string LastName = "lastName";
 }
 
 /// <summary>The orders a job post list can be in.</summary>

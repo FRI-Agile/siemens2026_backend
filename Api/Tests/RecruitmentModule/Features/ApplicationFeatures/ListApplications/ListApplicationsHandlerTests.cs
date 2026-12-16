@@ -12,8 +12,9 @@ using Tests.Shared;
 namespace Tests.RecruitmentModule.Features.ApplicationFeatures.ListApplications;
 
 /// <summary>
-/// A job post's applicants: only that post's, newest or oldest first, a page at a time with the total, filtered by state,
-/// searched by name (accent-insensitive and typo-tolerant) or e-mail; and only for staff who may work with the post.
+/// A job post's applicants: only that post's, newest or oldest first or by last name, a page at a time with the total,
+/// filtered by state, searched by name (accent-insensitive and typo-tolerant) or e-mail; and only for staff who may work
+/// with the post.
 /// </summary>
 public class ListApplicationsHandlerTests
 {
@@ -84,6 +85,33 @@ public class ListApplicationsHandlerTests
 
         Assert.Equal(["Štefániková", "Hudák"], second.Items.Select(i => i.LastName));
         Assert.Equal((4, 1, 2, ApplicationSorts.Oldest), (second.Total, second.Offset, second.Limit, second.Sort));
+    }
+
+    [Fact]
+    public async Task Sorts_by_last_name_from_a_to_z_in_slovak_order()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using RecruitmentDbContext db = TestDb.NewRecruitmentContext();
+        // Accents count only after the letters: Č after C, Š after S, Ď after D; the same last name falls to the first.
+        JobPost post = await SeedAsync(db, ct,
+            ("Zuzana", "Štefániková", "zuzana.stefanikova@gmail.com", ApplicationStatuses.Screening),
+            ("Ján", "Čech", "jan.cech@azet.sk", ApplicationStatuses.New),
+            ("Lucia", "Ďurišová", "lucia.durisova@centrum.sk", ApplicationStatuses.Screening),
+            ("Peter", "Cibula", "peter.cibula@azet.sk", ApplicationStatuses.Interview),
+            ("Anna", "Sedlák", "anna.sedlak@gmail.com", ApplicationStatuses.New),
+            ("Adam", "Čech", "adam.cech@gmail.com", ApplicationStatuses.New),
+            ("Martin", "Dubec", "martin.dubec@outlook.com", ApplicationStatuses.New));
+
+        ListApplicationsResponse page = await new ListApplicationsHandler(db).HandleAsync(
+            Query(post) with { Sort = ApplicationSorts.LastName }, ct);
+        ListApplicationsResponse second = await new ListApplicationsHandler(db).HandleAsync(
+            Query(post) with { Sort = ApplicationSorts.LastName, Offset = 2, Limit = 2 }, ct);
+
+        Assert.Equal(
+            ["Peter Cibula", "Adam Čech", "Ján Čech", "Martin Dubec", "Lucia Ďurišová", "Anna Sedlák", "Zuzana Štefániková"],
+            page.Items.Select(i => $"{i.FirstName} {i.LastName}"));
+        Assert.Equal(ApplicationSorts.LastName, page.Sort);
+        Assert.Equal(["Ján Čech", "Martin Dubec"], second.Items.Select(i => $"{i.FirstName} {i.LastName}"));
     }
 
     [Fact]
