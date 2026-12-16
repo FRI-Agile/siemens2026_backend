@@ -9,18 +9,21 @@ RUN npm ci
 COPY App/ ./
 RUN npm run build
 
-# The released Caddy 2.11.9 binary was built with a golang.org/x/net that has a High finding (HTML parser denial of
-# service), and no newer Caddy exists yet. Rebuilding the same Caddy version with the patched toolchain and module
-# keeps the Trivy gate free of fixable findings (ADR-008). Drop this stage, and the COPY below, once a Caddy release
+# The released Caddy 2.11.9 binary lags behind Go security fixes, and no newer Caddy exists yet. Rebuilding the same
+# Caddy version with a patched Go toolchain and patched modules keeps the Trivy gate free of fixable findings
+# (ADR-008). When the gate fails on stdlib or a Go module, bump the golang image and add or bump the module in
+# `go get` below to the "Fixed Version" Trivy reports. Drop this stage, and the COPY below, once a Caddy release
 # ships with them. go-jose v3 has no fix yet and is accepted in .trivyignore.
-FROM docker.io/library/golang:1.26.10-alpine@sha256:87c65a688975c0b1d4585d204874c45ca78354670e3a5f11368c5a492303d696 AS caddy
+FROM docker.io/library/golang:1.26.12-alpine@sha256:d34389256c71ba781b9caf896befc399bc5327885fe91de8d3edf449a6c04b2c AS caddy
 WORKDIR /build
 RUN go mod init healthyhires/caddy \
  && printf '%s\n' 'package main' \
       'import caddycmd "github.com/caddyserver/caddy/v2/cmd"' \
       'import _ "github.com/caddyserver/caddy/v2/modules/standard"' \
       'func main() { caddycmd.Main() }' > main.go \
- && go get github.com/caddyserver/caddy/v2@v2.11.9 golang.org/x/net@v0.62.0 \
+ && go get github.com/caddyserver/caddy/v2@v2.11.9 \
+      golang.org/x/net@v0.64.0 \
+      github.com/klauspost/compress@v1.20.2 \
  && go mod tidy \
  && CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o /caddy .
 
