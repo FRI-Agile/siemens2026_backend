@@ -148,6 +148,12 @@ public static class ApplicationStatuses
 
     /// <summary>Turned down (<i>odmietnutý</i>).</summary>
     public const string Rejected = "odmietnutý";
+
+    /// <summary>
+    /// Every status, in the order of the hiring pipeline, <see cref="Rejected"/> last. A validation attribute cannot take
+    /// it, as it needs constants, so those still name the statuses one by one.
+    /// </summary>
+    public static IReadOnlyList<string> All { get; } = [New, Screening, Interview, Offer, Hired, Rejected];
 }
 
 /// <summary>

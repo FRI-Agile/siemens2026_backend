@@ -195,7 +195,8 @@ The Recruitment module implements the model above; there is no known difference.
 | Candidate evaluation | [§3](#3-candidates) | `POST /applications/{id}/evaluations` (`EvaluateApplication`) |
 | Candidate evaluations and average | [§3](#3-candidates) | `GET /applications/{id}/evaluations` (`GetApplicationEvaluations`) |
 | Changing and deleting one's own evaluation | [§3](#3-candidates) | `PUT` / `DELETE /applications/{id}/evaluations/{evaluationId}` (`UpdateApplicationEvaluation`, `DeleteApplicationEvaluation`) |
-| Dashboard (open posts, candidates by status, filled places) | [§3](#3-candidates) | `GET /dashboard` (`GetDashboard`): reach by `JobPostAccess`, `nová žiadosť` hidden from the hiring manager in the counts |
+| Dashboard: open posts and candidates by status | [§3](#3-candidates) | `GET /dashboard/summary` (`GetDashboardSummary`): reach by `JobPostAccess`, `nová žiadosť` hidden from the hiring manager in the counts |
+| Dashboard: open posts with filled places and hires, paged | [§3](#3-candidates) | `GET /dashboard/job-posts` (`ListDashboardJobPosts`): the same reach |
 
 ## 8. Open questions
 

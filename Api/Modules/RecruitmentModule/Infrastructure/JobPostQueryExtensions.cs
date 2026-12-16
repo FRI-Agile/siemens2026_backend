@@ -9,6 +9,13 @@ namespace RecruitmentModule.Infrastructure;
 internal static class JobPostQueryExtensions
 {
     /// <summary>
+    /// The open posts (<i>otvorené pozície</i>): the published ones. A draft is not open yet and a closed post no longer
+    /// is, so the dashboard counts neither them nor their candidates.
+    /// </summary>
+    public static IQueryable<JobPost> Open(this IQueryable<JobPost> posts) =>
+        posts.Where(p => p.Status == JobPostStatuses.Published);
+
+    /// <summary>
     /// The posts whose title or location <paramref name="search"/> finds; all when it is blank. Both match without regard
     /// to case or accents by containing the text, so "kosice" finds "Košice". Sorted by
     /// <see cref="JobPostSorts.Relevance"/>, a post also matches by pg_trgm word similarity, so a typo like
