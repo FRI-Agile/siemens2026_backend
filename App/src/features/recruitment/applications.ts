@@ -420,6 +420,26 @@ export interface ApplicationFilter {
   sort?: 'newest' | 'oldest'
 }
 
+export interface DashboardSummary {
+  openJobPostCount: number
+  candidateCount: number
+  candidatesByStatus: { status: ApplicationStatus; count: number }[]
+}
+
+/** Aggregate counts for the signed-in staff member, returned by the existing dashboard endpoint. */
+export function useDashboardSummary() {
+  const auth = useStaffAuth()
+
+  return useQuery({
+    queryKey: ['recruitment', 'dashboard', 'summary'],
+    queryFn: async ({ signal }) =>
+      request<DashboardSummary>('/api/v1/recruitment/dashboard/summary', {
+        headers: { Authorization: `Bearer ${await getAccessToken(auth)}` },
+        signal,
+      }),
+  })
+}
+
 /**
  * One page of a job post's applicants, searched and filtered on the server. Only staff who may work with the post get
  * them; anyone else gets a 404. Each filter is its own query key, so a late answer to an older search never replaces
@@ -447,6 +467,40 @@ export function useJobPostApplications(
         },
       ),
     placeholderData: keepPreviousData,
+  })
+}
+
+/** Load every page of applicants for dashboard aggregates using the existing search endpoint. */
+export function useAllJobPostApplications(jobPostId: string) {
+  const auth = useStaffAuth()
+
+  return useQuery({
+    queryKey: ['recruitment', 'job-posts', jobPostId, 'applications', 'all'],
+    queryFn: async ({ signal }) => {
+      const limit = 100
+      const items: ApplicationListItem[] = []
+      let total = 0
+
+      do {
+        const page = await request<ApplicationPage>(
+          `/api/v1/recruitment/job-posts/${encodeURIComponent(jobPostId)}/applications/search`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${await getAccessToken(auth)}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ offset: items.length, limit }),
+            signal,
+          },
+        )
+        items.push(...page.items)
+        total = page.total
+        if (page.items.length === 0) break
+      } while (items.length < total)
+
+      return { items, total }
+    },
   })
 }
 

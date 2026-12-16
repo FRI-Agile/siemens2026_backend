@@ -1,11 +1,18 @@
 import { makeStyles } from '@fluentui/react-components'
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { useJobPostApplications } from '../../../features/recruitment/applications.ts'
+import {
+  applicationStatuses,
+  useDashboardSummary,
+  useJobPostApplications,
+  type ApplicationStatus,
+} from '../../../features/recruitment/applications.ts'
 import {
   useManagedJobPosts,
   type ManagedJobPost,
 } from '../../../features/recruitment/managedJobPosts.ts'
 import { JobPostStatusBadge } from '../../../features/recruitment/StatusBadge.tsx'
+import { ApplicationStatusBadge } from '../../../features/recruitment/StatusBadge.tsx'
 import { employmentTypeLabels } from '../../../features/recruitment/vocabulary.ts'
 import { ApiError } from '../../../shared/api/http.ts'
 import { useCurrentStaff } from '../../../shared/auth/useCurrentStaff.ts'
@@ -50,6 +57,7 @@ const useStyles = makeStyles({
     boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
     display: 'grid',
     gap: '12px',
+    alignContent: 'start',
   },
   statLabel: {
     margin: 0,
@@ -71,6 +79,28 @@ const useStyles = makeStyles({
     ':hover': {
       textDecoration: 'underline',
     },
+  },
+  statButton: {
+    justifySelf: 'start',
+    padding: 0,
+    border: 0,
+    backgroundColor: 'transparent',
+    color: '#C2410C',
+    fontSize: '13px',
+    fontWeight: 600,
+    textDecoration: 'underline',
+    cursor: 'pointer',
+  },
+  statusList: {
+    display: 'grid',
+    gap: '10px',
+    marginTop: '4px',
+  },
+  statusRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '12px',
   },
   sectionHeading: {
     margin: '0 0 16px',
@@ -148,6 +178,8 @@ export function StaffHomePage() {
     limit: 100,
     statuses: ['published'],
   })
+  const dashboardSummary = useDashboardSummary()
+  const [isStatusBreakdownOpen, setIsStatusBreakdownOpen] = useState(false)
 
   if (isPending) return <main className={styles.main}>Načítava sa…</main>
 
@@ -167,7 +199,7 @@ export function StaffHomePage() {
   }
 
   const isAdmin = me.roles.includes('Admin')
-  const openCount = openPosts.data?.total ?? 0
+  const openCount = dashboardSummary.data?.openJobPostCount ?? openPosts.data?.total ?? 0
   const items = openPosts.data?.items ?? []
 
   return (
@@ -194,10 +226,20 @@ export function StaffHomePage() {
 
         <section className={styles.statCard}>
           <h2 className={styles.statLabel}>Kandidáti na otvorených pozíciách</h2>
-          <div className={styles.statValue}>—</div>
-          <Link className={styles.statLink} to="/staff/jobs?stav=published">
-            Zobraziť rozpis stavov
-          </Link>
+          <div className={styles.statValue}>
+            {dashboardSummary.isPending ? '…' : dashboardSummary.error ? '—' : dashboardSummary.data.candidateCount}
+          </div>
+          <button
+            className={styles.statButton}
+            type="button"
+            aria-expanded={isStatusBreakdownOpen}
+            onClick={() => setIsStatusBreakdownOpen((open) => !open)}
+          >
+            {isStatusBreakdownOpen ? 'Skryť rozpis stavov' : 'Zobraziť rozpis stavov'}
+          </button>
+          {isStatusBreakdownOpen && (
+            <CandidateStatusBreakdown counts={dashboardSummary.data?.candidatesByStatus ?? []} styles={styles} />
+          )}
         </section>
       </div>
 
@@ -216,6 +258,25 @@ export function StaffHomePage() {
         </div>
       )}
     </main>
+  )
+}
+
+function CandidateStatusBreakdown({
+  counts,
+  styles,
+}: {
+  counts: { status: ApplicationStatus; count: number }[]
+  styles: ReturnType<typeof useStyles>
+}) {
+  return (
+    <div className={styles.statusList}>
+      {applicationStatuses.map((status) => (
+        <div className={styles.statusRow} key={status}>
+          <ApplicationStatusBadge status={status} />
+          <strong>{counts.find((item) => item.status === status)?.count ?? 0}</strong>
+        </div>
+      ))}
+    </div>
   )
 }
 

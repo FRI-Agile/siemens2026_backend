@@ -117,6 +117,7 @@ const useStyles = makeStyles({
     gap: '20px',
     width: '320px',
     maxWidth: 'calc(100vw - 32px)',
+    maxHeight: 'calc(100vh - var(--app-header-height, 72px) - 16px)',
     boxSizing: 'border-box',
     padding: '20px',
     // autoSize caps the height to the room below the button; the rest scrolls inside.
@@ -296,8 +297,7 @@ export function JobPostListToolbar({
         type="search"
       />
       {action && <div className={styles.toolbarAction}>{action}</div>}
-      {/* Pinned below the button and sized to the room there, so a long menu scrolls rather than flipping or sliding
-          up over the sticky header. */}
+      {/* Keep the panel below its trigger; constrain its height so it scrolls without covering the app header. */}
       <Popover
         positioning={{
           position: 'below',

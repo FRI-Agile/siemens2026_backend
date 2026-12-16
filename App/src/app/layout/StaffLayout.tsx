@@ -23,7 +23,7 @@ const useStyles = makeStyles({
     top: 0,
     left: 0,
     right: 0,
-    zIndex: 1000,
+    zIndex: 1000010000000,
     display: 'flex',
     alignItems: 'center',
     minHeight: '72px',
@@ -76,7 +76,7 @@ const useStyles = makeStyles({
   },
   activeNavigationLink: {
     backgroundColor: '#475569',
-    color: '#FFFFFF',
+    color: '#FFFFFF !important',
   },
   activeNavigationIcon: {
     color: '#F59E0B',
