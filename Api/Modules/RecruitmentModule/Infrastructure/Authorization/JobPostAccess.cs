@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Kernel.Auth;
+using RecruitmentModule.Domain;
 using RecruitmentModule.Domain.Entity;
 
 namespace RecruitmentModule.Infrastructure.Authorization;
@@ -55,6 +56,23 @@ public sealed record JobPostAccess(Guid StaffId, bool All, bool Assigned, bool M
     /// </summary>
     /// <param name="recruiterId">The post's <see cref="JobPost.RecruiterId"/>.</param>
     public bool SeesNewApplicationsOf(Guid recruiterId) => All || (Assigned && recruiterId == StaffId);
+
+    /// <summary>
+    /// The applications in <paramref name="applications"/> this access sees on the posts of <paramref name="posts"/> it
+    /// reaches (<see cref="Filter"/>): the query form of <see cref="SeesNewApplicationsOf"/>, so those in
+    /// <c>nová žiadosť</c> stay hidden from a hiring manager on a post they only manage, in counts too.
+    /// </summary>
+    /// <param name="applications">The applications to narrow.</param>
+    /// <param name="posts">The posts to take applications from, before this access narrows them.</param>
+    public IQueryable<Application> Visible(IQueryable<Application> applications, IQueryable<JobPost> posts)
+    {
+        // Captured as locals, so EF Core sends them as parameters rather than reading the record.
+        IQueryable<JobPost> reached = Filter(posts);
+        bool all = All, assigned = Assigned;
+        Guid me = StaffId;
+        return applications.Where(a => reached.Any(p => p.Id == a.JobPostId
+            && (a.Status != ApplicationStatuses.New || all || (assigned && p.RecruiterId == me))));
+    }
 
     /// <summary>
     /// The roles this access acts in on one post, for <c>ApplicationStatusMachine</c>: <c>Admin</c> on every post,
