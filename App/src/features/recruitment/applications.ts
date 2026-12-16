@@ -417,7 +417,7 @@ export interface ApplicationFilter {
   search?: string
   /** Any of these; every state when empty or left out. */
   statuses?: readonly ApplicationStatus[]
-  sort?: 'newest' | 'oldest'
+  sort?: 'newest' | 'oldest' | 'lastName'
 }
 
 export interface DashboardSummary {

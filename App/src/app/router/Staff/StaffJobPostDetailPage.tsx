@@ -46,7 +46,6 @@ import {
 } from '../../../features/recruitment/jobPostList/JobPostList.tsx'
 import {
   listParam,
-  sortOptions,
   useJobPostListParams,
 } from '../../../features/recruitment/jobPostList/useJobPostListParams.ts'
 import {
@@ -432,6 +431,18 @@ function Applicants({ post }: { post: ManagedJobPost }) {
   const statuses = isFilterExplicit
     ? rawStatuses
     : activeGroupStatuses.filter((s) => allowedStatuses.includes(s))
+  const requestedApplicationSort = list.params.get('zoradenie')
+  const applicationSort =
+    requestedApplicationSort === 'priezvisko'
+      ? 'lastName'
+      : requestedApplicationSort === 'najstarsie'
+        ? 'oldest'
+        : 'newest'
+  const applicationSortOptions = [
+    { value: 'newest', label: 'Najnovšie' },
+    { value: 'oldest', label: 'Najstaršie' },
+    { value: 'lastName', label: 'Priezvisko A – Z' },
+  ] as const
 
   const { data, error, isPending, isPlaceholderData, refetch } = useJobPostApplications(
     jobPostId,
@@ -440,11 +451,11 @@ function Applicants({ post }: { post: ManagedJobPost }) {
       limit: PAGE_SIZE,
       search: list.search || undefined,
       statuses,
-      sort: list.sort === 'oldest' ? 'oldest' : 'newest',
+      sort: applicationSort,
     },
   )
 
-  const activeFilters = statuses.length + Number(list.sort !== 'newest')
+  const activeFilters = statuses.length + Number(applicationSort !== 'newest')
   const message = isPending
     ? 'Načítava sa…'
     : error
@@ -528,9 +539,18 @@ function Applicants({ post }: { post: ManagedJobPost }) {
         />
         <FilterChoice
           label="Zoradiť"
-          value={list.sort}
-          options={sortOptions(false)}
-          onChange={list.setSort}
+          value={applicationSort}
+          options={applicationSortOptions}
+          onChange={(sort) =>
+            list.update({
+              zoradenie:
+                sort === 'lastName'
+                  ? 'priezvisko'
+                  : sort === 'oldest'
+                    ? 'najstarsie'
+                    : undefined,
+            })
+          }
         />
       </JobPostListToolbar>
 
