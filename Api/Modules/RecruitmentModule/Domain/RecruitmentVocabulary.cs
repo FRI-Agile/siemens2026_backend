@@ -54,6 +54,17 @@ public static class ModuleEvents
     /// (<see cref="ApplicationStatusMachine.Correct"/>).
     /// </summary>
     public const string ApplicationStatusCorrected = "application_status_corrected";
+
+    /// <summary>
+    /// A recruiter or a hiring manager on a post of theirs, or an administrator on any post, evaluated a candidate.
+    /// </summary>
+    public const string ApplicationEvaluated = "application_evaluated";
+
+    /// <summary>A staff member changed their own evaluation of a candidate.</summary>
+    public const string ApplicationEvaluationUpdated = "application_evaluation_updated";
+
+    /// <summary>A staff member deleted their own evaluation of a candidate.</summary>
+    public const string ApplicationEvaluationDeleted = "application_evaluation_deleted";
 }
 
 /// <summary>Where a job post is in its life (<c>job_post.status</c>).</summary>
@@ -137,6 +148,19 @@ public static class ApplicationStatuses
 
     /// <summary>Turned down (<i>odmietnutý</i>).</summary>
     public const string Rejected = "odmietnutý";
+}
+
+/// <summary>
+/// Whether an evaluator recommends taking a candidate to the next round (<c>application_evaluation.recommendation</c>;
+/// Slovak codes, ADR-D009).
+/// </summary>
+public static class EvaluationRecommendations
+{
+    /// <summary>Take the candidate on (<i>odporúčam pokračovať</i>).</summary>
+    public const string Continue = "odporúčam pokračovať";
+
+    /// <summary>Do not take the candidate on (<i>neodporúčam pokračovať</i>).</summary>
+    public const string DoNotContinue = "neodporúčam pokračovať";
 }
 
 /// <summary>The orders a list of a post's applications can be read in: by when they were submitted, or by name.</summary>

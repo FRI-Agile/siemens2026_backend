@@ -65,6 +65,10 @@ A candidate is one application to one job post ([`recruitment.application`](../d
 | Change a candidate's status | ✅ | ⚠️ from `predvýber` on, see [§4](#4-candidate-status) | ⚠️ only from `nová žiadosť`, see [§4](#4-candidate-status) |
 | Reject a candidate (`odmietnutý`) | ✅ | ⚠️ from `predvýber` on | ⚠️ only from `nová žiadosť` |
 | See a candidate's status history | ✅ | ✅ own posts | ✅ assigned posts |
+| Evaluate a candidate (mark 1–5, recommendation, written evaluation) | ✅ all | ✅ own posts | ✅ assigned posts |
+| See a candidate's evaluations and their average | ✅ all | ✅ own posts | ✅ assigned posts |
+| Change or delete one's own evaluation | ✅ all | ✅ own posts | ✅ assigned posts |
+| Change or delete someone else's evaluation | ❌ | ❌ | ❌ |
 | Correct a wrongly recorded status to any other state | ✅ | ❌ | ❌ |
 
 **Rules**
@@ -74,6 +78,7 @@ A candidate is one application to one job post ([`recruitment.application`](../d
 - **The recruiter screens, the hiring manager decides.** The recruiter only moves a new candidate on (`predvýber`) or rejects it; every later move, rejection included, is the hiring manager's (or an administrator's). The hiring manager does not create or update a candidate, nor touch their documents.
 - **Whoever sees a candidate sees their status history**: the recruiter on the posts assigned to them, the hiring manager on their own posts (from `predvýber` on), an administrator on every post ([§4](#status-history)).
 - **Only an administrator corrects a status** outside the process, when it was recorded wrongly ([§4](#status-correction)).
+- **Whoever sees a candidate may evaluate them, once**: an administrator on every post, the recruiter and the hiring manager only on their own posts (the hiring manager from `predvýber` on). Each staff member evaluates a candidate at most once, and only the author changes or deletes it — not even an administrator someone else's. The evaluation is stored with its author's name and role and the time ([`recruitment.application_evaluation`](../db/modules/recruitment.md#application_evaluation)).
 
 ## 4. Candidate status
 
@@ -173,7 +178,7 @@ The endpoints enforce the role with the `staff-*` policies ([iam.md §2.3](iam.m
 
 | Policy | Admitted roles | Used for |
 | ------ | -------------- | -------- |
-| `staff` | Recruiter, Hiring manager, Admin | Reading posts and candidates within reach, and a candidate's status history; moving and rejecting candidates, where `ApplicationStatusMachine` decides per move ([§4](#4-candidate-status)) |
+| `staff` | Recruiter, Hiring manager, Admin | Reading posts and candidates within reach, a candidate's status history and evaluations; evaluating candidates; moving and rejecting candidates, where `ApplicationStatusMachine` decides per move ([§4](#4-candidate-status)) |
 | `staff-recruiter` | Recruiter, Admin | Creating and updating candidates, attaching, replacing and deleting their documents |
 | `staff-hiring-manager` | Hiring manager, Admin | Creating, editing, closing and reopening posts; the recruiter picker |
 | `staff-admin` | Admin | Staff accounts; the hiring-manager picker; correcting a candidate's status |
@@ -187,6 +192,9 @@ The Recruitment module implements the model above; there is no known difference.
 | Candidate status change | [§4](#4-candidate-status) | `PUT /applications/{id}/status` (`ChangeApplicationStatus`), rules in `ApplicationStatusMachine` |
 | Candidate status correction | [§4](#status-correction) | `PUT /applications/{id}/status/correction` (`CorrectApplicationStatus`), rule in `ApplicationStatusMachine.Correct` |
 | Candidate status history | [§4](#status-history) | `GET /applications/{id}/status-history` (`GetApplicationStatusHistory`) |
+| Candidate evaluation | [§3](#3-candidates) | `POST /applications/{id}/evaluations` (`EvaluateApplication`) |
+| Candidate evaluations and average | [§3](#3-candidates) | `GET /applications/{id}/evaluations` (`GetApplicationEvaluations`) |
+| Changing and deleting one's own evaluation | [§3](#3-candidates) | `PUT` / `DELETE /applications/{id}/evaluations/{evaluationId}` (`UpdateApplicationEvaluation`, `DeleteApplicationEvaluation`) |
 
 ## 8. Open questions
 

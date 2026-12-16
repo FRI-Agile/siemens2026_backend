@@ -14,6 +14,7 @@ and the module refers to them by their object id (`oid`).
 | [`application`](#application) | One person's application to one job post: who applied, and where it is in the hiring pipeline | **Documented** |
 | [`application_document`](#application_document) | A file submitted with an application (CV, cover letter, …): its type and its `files.file` | **Documented** |
 | [`application_status_history`](#application_status_history) | Every move of an application between two states: when, and who made it, by name and role | **Documented** |
+| [`application_evaluation`](#application_evaluation) | A staff member's evaluation of an application: a mark 1–5, a recommendation and a written evaluation, with its author by name and role | **Documented** |
 | [`outbox_message`](#outbox_message) | The module's transactional outbox | **Documented** |
 
 The DDL is in `configs/postgres/init/01-create-db.sql` ([ADR-D002](../decision-log.md#adr-d002--the-schema-is-an-init-ddl-script-until-production));
@@ -481,6 +482,86 @@ the client shows them in Slovak.
   the reach of the candidate detail (`JobPostAccess.Filter`, behind the `staff` policy) — a recruiter on the posts
   assigned to them, a hiring manager on the posts they are the hiring manager of, an administrator on any post. A
   candidate outside the caller's reach, or in `nová žiadosť` for a hiring manager, is `404`. The answer carries the application's current `status` and its moves oldest first.
+
+## `application_evaluation`
+
+> A staff member's evaluation of a candidate (*hodnotenie kandidáta*): a mark from 1 (lowest) to 5 (highest), whether
+> they recommend the candidate for the next round, and a written evaluation — when, and who wrote it, by name and role.
+
+**Audit:** `created_at`, `created_by`, `updated_at` and `version` with `trg_application_evaluation_set_audit`; no `updated_by`, since only the author (`created_by`) changes an evaluation · **Soft delete:** no
+
+**Columns**
+
+| Column | Type | Key | Null | Default | Description |
+| ------ | ---- | --- | ---- | ------- | ----------- |
+| `id` | `UUID` | PK | NO | `uuidv7()` | App-assigned v7 GUID |
+| `application_id` | `UUID` | FK | NO |  | The evaluated application |
+| `rating` | `SMALLINT` |  | NO |  | The mark, 1 (lowest) to 5 (highest) — see CHECK |
+| `recommendation` | `TEXT` |  | NO |  | Whether to take the candidate to the next round — see value set |
+| `comment` | `TEXT` |  | NO |  | The written evaluation (*slovné hodnotenie*), trimmed, at most 2000 characters (checked by the API) |
+| `created_at` | `TIMESTAMPTZ` |  | NO | `now()` | When the evaluation was written |
+| `created_by` | `UUID` |  | NO |  | Entra `oid` of the staff member who wrote it (logical, no FK) |
+| `created_by_name` | `TEXT` |  | NO |  | Their display name at the time, from the token's `name` claim |
+| `created_by_role` | `TEXT` |  | NO |  | The app role they wrote it in — see CHECK |
+| `updated_at` | `TIMESTAMPTZ` |  | YES |  | When its author last changed it; set by the audit trigger, `NULL` until then |
+| `version` | `SMALLINT` |  | NO | `1` | Optimistic-locking version, raised by the audit trigger on every update |
+
+**Value sets**
+
+| Column | Value | Meaning |
+| ------ | ----- | ------- |
+| `recommendation` | `odporúčam pokračovať` | Take the candidate to the next round |
+| `recommendation` | `neodporúčam pokračovať` | Do not take the candidate on |
+| `created_by_role` | `Admin` / `HiringManager` / `Recruiter` | As in [`application_status_history`](#application_status_history) |
+
+**Foreign keys**
+
+| Column | References | On delete | Notes |
+| ------ | ---------- | --------- | ----- |
+| `application_id` | `recruitment.application(id)` | `CASCADE` | An evaluation means nothing without its application |
+
+**Constraints**
+
+| Name | Type | Definition | Purpose |
+| ---- | ---- | ---------- | ------- |
+| `application_evaluation_rating_valid` | CHECK | `rating BETWEEN 1 AND 5` | Only the offered marks, no free number |
+| `application_evaluation_recommendation_valid` | CHECK | `recommendation IN ('odporúčam pokračovať','neodporúčam pokračovať')` | Guards the value set |
+| `application_evaluation_comment_valid` | CHECK | `btrim(comment) <> ''` | Every evaluation is written out |
+| `application_evaluation_created_by_name_valid` | CHECK | `btrim(created_by_name) <> ''` | Every evaluation names someone |
+| `application_evaluation_created_by_role_valid` | CHECK | `created_by_role IN ('Admin','HiringManager','Recruiter')` | Guards the value set |
+
+**Indexes**
+
+| Name | Columns | Type | Purpose |
+| ---- | ------- | ---- | ------- |
+| *(PK)* | `(id)` | btree | Lookup by id |
+| `idx_application_evaluation_application_id_created_at` | `(application_id, created_at, id)` | btree | An application's evaluations oldest first, without a sort; the FK's index for the cascade |
+| `uq_application_evaluation_application_id_created_by` | `(application_id, created_by)` | btree, unique | One evaluation per staff member and application |
+
+**Notes**
+
+- **Who writes it** (`EvaluateApplication`, `POST /applications/{id}/evaluations`, behind the `staff` policy): an
+  administrator on any post, a recruiter on the posts assigned to them, a hiring manager on the posts they are the
+  hiring manager of (`JobPostAccess.Filter`). A candidate outside the caller's reach, or in `nová žiadosť` for a hiring
+  manager, is `404`.
+- **One per staff member.** A candidate may be evaluated by several people, but by each of them only once: a second
+  evaluation by the same person is `409`. The handler checks first for a clean answer; the unique index settles two
+  requests racing each other. Rows go with their application by the cascade.
+- **Changes and deletes are the author's only** (`UpdateApplicationEvaluation`, `PUT /applications/{id}/evaluations/{evaluationId}`
+  with the `version` read; `DeleteApplicationEvaluation`, `DELETE` on the same route): someone else's evaluation is
+  `403` for every role, an administrator included; a candidate the author no longer reaches is `404`, like the other
+  features; a stale `version` is `409`. So the row has `updated_at` and `version` but no `updated_by`, and an update
+  keeps `created_by_name` and `created_by_role` as they were when it was written. A deleted evaluation is gone for good,
+  and its author may evaluate the candidate again.
+- **The name and the role are a copy**, as in the status history
+  ([ADR-D012](../decision-log.md#adr-d012--a-status-history-copies-the-actors-name-and-role)): `created_by_role` is
+  `Admin` for an administrator, otherwise `Recruiter` or `HiringManager`, whichever the caller is on the post.
+- **Who reads it** (`GetApplicationEvaluations`, `GET /applications/{id}/evaluations`): every staff role, with the
+  reach of the candidate detail, as above. The answer carries every evaluation oldest first, whoever wrote it, with
+  `isMine` for the caller's own, and `averageRating`; a candidate without evaluations answers an empty list and a
+  `null` average (*Kandidát zatiaľ nebol hodnotený*).
+- **The average** of all evaluators' marks is rounded to one decimal place, a half up (`4.25` → `4.3`;
+  `EvaluationRatings.RoundAverage`).
 
 ## `outbox_message`
 

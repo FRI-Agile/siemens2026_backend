@@ -17,6 +17,20 @@ internal static class ApplicationSeed
         PhoneNumber = "+421905123456",
     };
 
+    public static ApplicationEvaluation Evaluation(
+        Application application, short rating, Guid? by = null, string role = "HiringManager", string name = "Peter Horváth",
+        string recommendation = EvaluationRecommendations.Continue, string comment = "Jasne vysvetlil svoje skúsenosti.") => new()
+    {
+        Id = Guid.CreateVersion7(),
+        ApplicationId = application.Id,
+        Rating = rating,
+        Recommendation = recommendation,
+        Comment = comment,
+        CreatedBy = by ?? Guid.NewGuid(),
+        CreatedByName = name,
+        CreatedByRole = role,
+    };
+
     public static ApplicationDocument Document(string type = ApplicationDocumentTypes.Cv) => new()
     {
         Id = Guid.CreateVersion7(),

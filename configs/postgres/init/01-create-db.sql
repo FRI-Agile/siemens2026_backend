@@ -355,6 +355,50 @@ CREATE TABLE recruitment.application_status_history (
 CREATE INDEX idx_application_status_history_application_id_created_at
     ON recruitment.application_status_history (application_id, created_at, id);
 
+-- application_evaluation  (a staff member's evaluation of a candidate; hodnotenie kandidáta)
+-- One row per evaluation: a mark from 1 (lowest) to 5 (highest), a recommendation whether to take the candidate to the
+-- next round, and a written evaluation; when (`created_at`), and who wrote it — their Entra oid, and their name and role
+-- (pozícia) as they were at the time, copied from the token like the status history (ADR-D012). An administrator
+-- evaluates a candidate on any post, a recruiter or a hiring manager on the posts that are theirs. A candidate may have
+-- several evaluations, but at most one from each staff member (`uq_application_evaluation_application_id_created_by`).
+-- The recommendation codes are the Slovak terms as written (ADR-D009).
+--
+-- Only its author changes an evaluation, so `updated_at` and `version` (the audit trigger) without `updated_by`: whoever
+-- updated it is `created_by`. The author's name and role stay as they were when it was written.
+--
+-- It goes with its application, so CASCADE.
+CREATE TABLE recruitment.application_evaluation (
+    id               UUID         PRIMARY KEY DEFAULT uuidv7(),
+    application_id   UUID         NOT NULL,
+    rating           SMALLINT     NOT NULL,  -- 1 (najmenej) .. 5 (najviac)
+    recommendation   TEXT         NOT NULL,  -- odporúčam pokračovať / neodporúčam pokračovať
+    comment          TEXT         NOT NULL,  -- the written evaluation (slovné hodnotenie)
+    created_at       TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    created_by       UUID         NOT NULL,  -- Entra oid of the staff member who evaluated; logical, no FK
+    created_by_name  TEXT         NOT NULL,  -- their display name at the time
+    created_by_role  TEXT         NOT NULL,  -- the app role they evaluated in: Admin / HiringManager / Recruiter
+    updated_at       TIMESTAMPTZ,
+    version          SMALLINT     NOT NULL DEFAULT 1,
+    CONSTRAINT application_evaluation_application_fk
+        FOREIGN KEY (application_id) REFERENCES recruitment.application (id) ON DELETE CASCADE,
+    CONSTRAINT application_evaluation_rating_valid CHECK (rating BETWEEN 1 AND 5),
+    CONSTRAINT application_evaluation_recommendation_valid CHECK (recommendation IN (
+        'odporúčam pokračovať', 'neodporúčam pokračovať')),
+    CONSTRAINT application_evaluation_comment_valid CHECK (btrim(comment) <> ''),
+    CONSTRAINT application_evaluation_created_by_name_valid CHECK (btrim(created_by_name) <> ''),
+    CONSTRAINT application_evaluation_created_by_role_valid
+        CHECK (created_by_role IN ('Admin', 'HiringManager', 'Recruiter'))
+);
+-- An application's evaluations in order, oldest first; also the FK's index for the cascade from application.
+CREATE INDEX idx_application_evaluation_application_id_created_at
+    ON recruitment.application_evaluation (application_id, created_at, id);
+-- One evaluation per staff member and candidate: evaluating the same candidate again is refused.
+CREATE UNIQUE INDEX uq_application_evaluation_application_id_created_by
+    ON recruitment.application_evaluation (application_id, created_by);
+CREATE TRIGGER trg_application_evaluation_set_audit
+    BEFORE UPDATE ON recruitment.application_evaluation
+    FOR EACH ROW EXECUTE FUNCTION recruitment.set_audit_fields();
+
 -- outbox_message  (the module's transactional outbox; conventions.md § Outbox pattern)
 -- One row per captured change of a tracked entity (today `application_document`) and per published event, written in
 -- the same transaction as the change; the API's dispatcher delivers it to other modules' handlers and deletes it.

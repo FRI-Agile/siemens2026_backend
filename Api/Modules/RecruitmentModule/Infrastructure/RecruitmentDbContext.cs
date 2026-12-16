@@ -19,6 +19,8 @@ public sealed class RecruitmentDbContext(DbContextOptions<RecruitmentDbContext> 
 
     public DbSet<ApplicationStatusChange> ApplicationStatusHistory => Set<ApplicationStatusChange>();
 
+    public DbSet<ApplicationEvaluation> ApplicationEvaluations => Set<ApplicationEvaluation>();
+
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
