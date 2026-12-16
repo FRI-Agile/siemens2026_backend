@@ -1,43 +1,139 @@
+import { makeStyles } from '@fluentui/react-components'
+import { Link } from 'react-router'
+import { useJobPostApplications } from '../../../features/recruitment/applications.ts'
+import {
+  useManagedJobPosts,
+  type ManagedJobPost,
+} from '../../../features/recruitment/managedJobPosts.ts'
+import { JobPostStatusBadge } from '../../../features/recruitment/StatusBadge.tsx'
+import { employmentTypeLabels } from '../../../features/recruitment/vocabulary.ts'
 import { ApiError } from '../../../shared/api/http.ts'
 import { useCurrentStaff } from '../../../shared/auth/useCurrentStaff.ts'
-import { makeStyles } from '@fluentui/react-components'
 
 const useStyles = makeStyles({
   main: {
-    maxWidth: '1180px',
-    margin: '0 auto',
-    padding: '48px 32px',
+    display: 'block',
+    justifyItems: 'stretch',
+    width: '100%',
+    boxSizing: 'border-box',
+    padding: '32px 32px 64px',
+  },
+  header: {
+    textAlign: 'center',
+    marginBottom: '28px',
   },
   heading: {
     margin: 0,
-    color: '#1F2933',
-    fontSize: '32px',
+    color: '#0F172A',
+    fontSize: '28px',
+    fontWeight: 700,
   },
   subtitle: {
-    margin: '8px 0 32px',
-    color: '#475569',
+    margin: '8px 0 0',
+    color: '#64748B',
+    fontSize: '14px',
   },
-  cards: {
+  statsGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
     gap: '20px',
+    marginBottom: '32px',
+    '@media (max-width: 700px)': {
+      gridTemplateColumns: '1fr',
+    },
   },
-  card: {
+  statCard: {
     padding: '24px',
     backgroundColor: '#FFFFFF',
-    border: '1px solid #D1D5DB',
+    border: '1px solid #E2E8F0',
     borderRadius: '12px',
-    boxShadow: '0 2px 8px rgba(31, 41, 51, 0.06)',
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+    display: 'grid',
+    gap: '12px',
   },
-  cardTitle: {
+  statLabel: {
     margin: 0,
-    color: '#006779',
-    fontSize: '16px',
+    color: '#0F172A',
+    fontSize: '13px',
+    fontWeight: 700,
   },
-  cardText: {
-    margin: '12px 0 0',
-    color: '#475569',
-    lineHeight: 1.5,
+  statValue: {
+    fontSize: '32px',
+    fontWeight: 700,
+    color: '#0F172A',
+    lineHeight: 1.1,
+  },
+  statLink: {
+    color: '#C2410C',
+    fontSize: '13px',
+    fontWeight: 600,
+    textDecoration: 'none',
+    ':hover': {
+      textDecoration: 'underline',
+    },
+  },
+  sectionHeading: {
+    margin: '0 0 16px',
+    color: '#0F172A',
+    fontSize: '18px',
+    fontWeight: 700,
+  },
+  positionsList: {
+    display: 'grid',
+    gap: '16px',
+  },
+  positionCard: {
+    padding: '20px 24px',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #E2E8F0',
+    borderRadius: '12px',
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+    display: 'grid',
+    gap: '16px',
+  },
+  positionHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: '16px',
+    flexWrap: 'wrap',
+  },
+  positionTitle: {
+    margin: 0,
+    color: '#0F172A',
+    fontSize: '16px',
+    fontWeight: 700,
+  },
+  positionMeta: {
+    margin: '4px 0 0',
+    color: '#64748B',
+    fontSize: '13px',
+  },
+  positionActions: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '16px',
+  },
+  progressBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: '8px',
+    padding: '12px 16px',
+    display: 'grid',
+    gap: '8px',
+  },
+  progressText: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    fontSize: '13px',
+  },
+  progressTrack: {
+    width: '220px',
+    maxWidth: '100%',
+    height: '6px',
+    backgroundColor: '#E2E8F0',
+    borderRadius: '999px',
+    overflow: 'hidden',
   },
   error: {
     color: '#C62828',
@@ -47,6 +143,11 @@ const useStyles = makeStyles({
 export function StaffHomePage() {
   const styles = useStyles()
   const { data: me, error, isPending } = useCurrentStaff()
+  const openPosts = useManagedJobPosts({
+    offset: 0,
+    limit: 100,
+    statuses: ['published'],
+  })
 
   if (isPending) return <main className={styles.main}>Načítava sa…</main>
 
@@ -65,28 +166,147 @@ export function StaffHomePage() {
     )
   }
 
+  const isAdmin = me.roles.includes('Admin')
+  const openCount = openPosts.data?.total ?? 0
+  const items = openPosts.data?.items ?? []
+
   return (
     <main className={styles.main}>
-      <h1 className={styles.heading}>Vitajte {me.name ?? me.username}</h1>
-      <p className={styles.subtitle}>Hlavný prehľad Healthy Hires</p>
-      <div className={styles.cards}>
-        <section className={styles.card}>
-          <h2 className={styles.cardTitle}>Váš prístup</h2>
-          <p className={styles.cardText}>
-            Roly: {me.roles.join(', ') || 'bez pridelenej roly'}
-          </p>
+      <header className={styles.header}>
+        <h1 className={styles.heading}>Hlavný prehľad</h1>
+        <p className={styles.subtitle}>
+          {isAdmin
+            ? 'Prehľad náboru za celý systém.'
+            : 'Prehľad vašich pridelených pracovných pozícií.'}
+        </p>
+      </header>
+
+      <div className={styles.statsGrid}>
+        <section className={styles.statCard}>
+          <h2 className={styles.statLabel}>Otvorené pracovné pozície</h2>
+          <div className={styles.statValue}>
+            {openPosts.isPending ? '…' : openCount}
+          </div>
+          <Link className={styles.statLink} to="/staff/jobs?stav=published">
+            Zobraziť otvorené pozície
+          </Link>
         </section>
-        <section className={styles.card}>
-          <h2 className={styles.cardTitle}>Stav účtu</h2>
-          <p className={styles.cardText}>Účet je úspešne prihlásený.</p>
-        </section>
-        <section className={styles.card}>
-          <h2 className={styles.cardTitle}>Ďalšie kroky</h2>
-          <p className={styles.cardText}>
-            Vyberte si funkciu z ponuky podľa svojej pridelenej roly.
-          </p>
+
+        <section className={styles.statCard}>
+          <h2 className={styles.statLabel}>Kandidáti na otvorených pozíciách</h2>
+          <div className={styles.statValue}>—</div>
+          <Link className={styles.statLink} to="/staff/jobs?stav=published">
+            Zobraziť rozpis stavov
+          </Link>
         </section>
       </div>
+
+      <h2 className={styles.sectionHeading}>Obsadzovanie otvorených pozícií</h2>
+      {openPosts.isPending ? (
+        <p style={{ color: '#64748B', fontSize: '14px' }}>Načítava sa…</p>
+      ) : items.length === 0 ? (
+        <p style={{ color: '#64748B', fontSize: '14px' }}>
+          Momentálne nemáte žiadne otvorené pracovné pozície.
+        </p>
+      ) : (
+        <div className={styles.positionsList}>
+          {items.map((post) => (
+            <OpenPositionCard key={post.id} post={post} styles={styles} />
+          ))}
+        </div>
+      )}
     </main>
+  )
+}
+
+function OpenPositionCard({
+  post,
+  styles,
+}: {
+  post: ManagedJobPost
+  styles: ReturnType<typeof useStyles>
+}) {
+  const { data: acceptedData } = useJobPostApplications(post.id, {
+    offset: 0,
+    limit: 100,
+    statuses: ['prijatý'],
+  })
+
+  const acceptedCount = acceptedData?.total ?? 0
+  const acceptedItems = acceptedData?.items ?? []
+  const remaining = Math.max(0, post.openPositions - acceptedCount)
+  const progressPercent =
+    post.openPositions > 0
+      ? Math.min(100, (acceptedCount / post.openPositions) * 100)
+      : 0
+
+  return (
+    <section className={styles.positionCard}>
+      <div className={styles.positionHeader}>
+        <div>
+          <h3 className={styles.positionTitle}>{post.title}</h3>
+          <p className={styles.positionMeta}>
+            {post.location} · {employmentTypeLabels[post.employmentType]}
+          </p>
+        </div>
+        <div className={styles.positionActions}>
+          <JobPostStatusBadge status={post.status} />
+          <Link className={styles.statLink} to={`/staff/jobs/${post.id}`}>
+            Detail pozície
+          </Link>
+        </div>
+      </div>
+      <div className={styles.progressBox}>
+        <div className={styles.progressText}>
+          <span style={{ color: '#64748B' }}>Obsadené</span>
+          <strong style={{ color: '#0F172A' }}>
+            {acceptedCount} z {post.openPositions}
+          </strong>
+          {remaining === 0 ? (
+            <span style={{ color: '#0B9877', fontWeight: 600 }}>
+              Všetky miesta obsadené
+            </span>
+          ) : (
+            <span style={{ color: '#C2410C', fontWeight: 600 }}>
+              Zostáva obsadiť {remaining}{' '}
+              {remaining === 1
+                ? 'miesto'
+                : remaining < 5
+                  ? 'miesta'
+                  : 'miest'}
+            </span>
+          )}
+        </div>
+        <div className={styles.progressTrack}>
+          <div
+            style={{
+              width: `${progressPercent}%`,
+              height: '100%',
+              backgroundColor: remaining === 0 ? '#0B9877' : '#C2410C',
+              borderRadius: '999px',
+              transition: 'width 0.2s ease',
+            }}
+          />
+        </div>
+      </div>
+      {acceptedItems.length > 0 && (
+        <div style={{ display: 'grid', gap: '6px' }}>
+          <span style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>
+            Prijatí kandidáti
+          </span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+            {acceptedItems.map((candidate) => (
+              <Link
+                key={candidate.id}
+                className={styles.statLink}
+                to={`/staff/jobs/${post.id}/kandidati/${candidate.id}`}
+              >
+                {candidate.firstName} {candidate.lastName}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
   )
 }
